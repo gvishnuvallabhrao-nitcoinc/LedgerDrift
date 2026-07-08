@@ -1,0 +1,3 @@
+invoice_date,description,quantity,unit_price,amount
+2026-06-01,Standard Platform price seat fee,1,200,200
+2026-06-01,Support add-on (not in contract),1,75,75

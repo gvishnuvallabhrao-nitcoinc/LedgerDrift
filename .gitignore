@@ -1,0 +1,12 @@
+.env
+.claude/settings.local.json
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/uploads/
+backend/celerybeat-schedule
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.DS_Store

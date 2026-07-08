@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is between Vendor and Sanitary Testing Co, effective 2026-01-01.
+
+Section 2.1 - Pricing. Customer shall be billed $500 per seat, monthly, for
+the Enterprise Platform entitlement described herein.
+
+Section 2.2 - Escalator. Pricing shall increase by 5% annual escalator each
+renewal term, effective 2026-01-01.
