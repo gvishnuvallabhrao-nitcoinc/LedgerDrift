@@ -57,7 +57,21 @@ EXTRACTION_TOOL_SCHEMA = {
                         },
                         "source_clause_text": {
                             "type": "string",
-                            "description": "The exact clause text this term was extracted from",
+                            "description": (
+                                "The exact clause text this term was extracted from — keep this to the "
+                                "specific pricing/discount/escalator clause itself, not the whole "
+                                "surrounding context (use product_name below for that)."
+                            ),
+                        },
+                        "product_name": {
+                            "type": "string",
+                            "description": (
+                                "The product/service/entitlement name this term applies to, if the "
+                                "contract identifies one — e.g. a 'Product Name', 'License Type', or "
+                                "'Service' field/label anywhere in the document, even if it's in a "
+                                "different row/section than the price itself (common in structured "
+                                "table-style contracts). Omit if no such name is identifiable."
+                            ),
                         },
                         "source_location": {
                             "type": "string",
@@ -95,6 +109,10 @@ SYSTEM_PROMPT = (
     "indirectly (e.g. 'the contract anniversary date') rather than stating one explicitly, extract "
     "the referring text as-is rather than guessing a calendar date. Discounts need either an "
     "effective_date or no_expiration=true if the clause says the discount doesn't expire. "
+    "Always check the whole document for a product/service/entitlement name (a 'Product Name', "
+    "'License Type', 'Service', or similar field/label — it is often in a different row or section "
+    "than the price itself in structured/tabular contracts) and put it in product_name for every "
+    "term it applies to, even if the price clause itself doesn't mention it. "
     "Only use the record_contract_terms tool. Do not answer in free text."
 )
 
@@ -106,15 +124,16 @@ class ExtractedTerm(BaseModel):
     effective_date: str | None = None
     no_expiration: bool = False
     source_clause_text: str
+    product_name: str | None = None
     source_location: str
     confidence: float = Field(ge=0.0, le=1.0)
 
-    @field_validator("effective_date")
+    @field_validator("effective_date", "product_name")
     @classmethod
-    def _blank_date_is_no_date(cls, v: str | None) -> str | None:
+    def _blank_optional_string_is_none(cls, v: str | None) -> str | None:
         # Some providers return "" instead of omitting an optional field
         # entirely — normalize to None so the DB/API consistently mean
-        # "no date" the same way rather than storing an empty string.
+        # "not given" the same way rather than storing an empty string.
         return v if v else None
 
 

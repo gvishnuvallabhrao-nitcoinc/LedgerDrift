@@ -18,7 +18,10 @@ class InvoiceOut(BaseModel):
     customer_id: uuid.UUID
     source_system: SourceSystem
     invoice_date: str
+    currency: str | None
     line_items: list[dict]
+    raw_payload: dict
+    source_file: str | None
     created_at: datetime
 
     class Config:

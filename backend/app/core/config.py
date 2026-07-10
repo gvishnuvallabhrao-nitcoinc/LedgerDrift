@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     extraction_confidence_threshold: float = 0.75
 
     hubspot_api_key: str = ""
+    xero_access_token: str = ""
+    xero_tenant_id: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

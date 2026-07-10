@@ -2,7 +2,7 @@
 Provider keys are explicitly blanked here so these tests are hermetic
 regardless of what's configured in the ambient environment/.env."""
 from app.services import extraction
-from app.services.extraction import extract_contract_terms
+from app.services.extraction import ExtractedTerm, extract_contract_terms
 
 
 def _force_mock_provider(monkeypatch):
@@ -43,3 +43,25 @@ def test_mock_extractor_leaves_price_date_unset_when_none_in_source(monkeypatch)
     assert len(prices) == 1
     assert prices[0].value == 100.0
     assert prices[0].effective_date is None
+
+
+def test_extracted_term_defaults_product_name_to_none():
+    term = ExtractedTerm(
+        term_type="price", value=100.0, unit="usd", source_clause_text="x", source_location="y", confidence=0.9
+    )
+    assert term.product_name is None
+
+
+def test_extracted_term_normalizes_blank_product_name_to_none():
+    """Some providers return '' instead of omitting an optional field —
+    same normalization already applied to effective_date."""
+    term = ExtractedTerm(
+        term_type="price",
+        value=100.0,
+        unit="usd",
+        source_clause_text="x",
+        product_name="",
+        source_location="y",
+        confidence=0.9,
+    )
+    assert term.product_name is None

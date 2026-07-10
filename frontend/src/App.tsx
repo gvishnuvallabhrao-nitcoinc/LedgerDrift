@@ -5,6 +5,8 @@ import UploadPage from "./pages/UploadPage";
 import ReviewQueuePage from "./pages/ReviewQueuePage";
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
+import UnmatchedLinesPage from "./pages/UnmatchedLinesPage";
+import DashboardPage from "./pages/DashboardPage";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { isAuthenticated } = useAuth();
@@ -18,9 +20,14 @@ export default function App() {
     <div className="app-shell">
       {isAuthenticated && (
         <nav className="topnav">
-          <span className="brand">LedgerDrift</span>
+          <span className="brand">
+            <span className="logo-mark">LD</span>
+            LedgerDrift
+          </span>
+          <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/upload">Ingestion</NavLink>
           <NavLink to="/review">Verification queue</NavLink>
+          <NavLink to="/unmatched">Unmatched lines</NavLink>
           <NavLink to="/cases">Finance review queue</NavLink>
           <button className="logout" onClick={logout}>
             Log out
@@ -31,6 +38,14 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <RequireAuth>
+                <DashboardPage />
+              </RequireAuth>
+            }
+          />
           <Route
             path="/upload"
             element={
@@ -44,6 +59,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <ReviewQueuePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/unmatched"
+            element={
+              <RequireAuth>
+                <UnmatchedLinesPage />
               </RequireAuth>
             }
           />

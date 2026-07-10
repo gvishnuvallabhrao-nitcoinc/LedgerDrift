@@ -28,6 +28,7 @@ class ContractTermOut(BaseModel):
     no_expiration: bool
     confidence_score: float
     source_clause_text: str
+    product_name: str | None
     source_location: str
     review_status: ReviewStatus
     sanity_checks: dict

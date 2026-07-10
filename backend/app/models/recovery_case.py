@@ -16,6 +16,16 @@ class CaseStatus(str, enum.Enum):
     dismissed = "dismissed"
 
 
+class MatchSource(str, enum.Enum):
+    """How the term↔invoice-line link behind this case was made: by the
+    automatic keyword matcher, or asserted by a human from the Unmatched
+    lines view. Kept distinct so manually-established cases are never
+    mistaken for (or later trained on as) automatic matcher output."""
+
+    auto = "auto"
+    manual = "manual"
+
+
 class DismissReason(str, enum.Enum):
     """Categorical reason codes rather than free text — this is the signal
     the leakage scoring model (services/scoring.py) will eventually train
@@ -47,6 +57,9 @@ class RecoveryCase(Base, UUIDPk, TimestampMixin):
     delta_amount: Mapped[float] = mapped_column(Numeric(18, 2))
     confidence_score: Mapped[float] = mapped_column(default=0.0)
     status: Mapped[CaseStatus] = mapped_column(Enum(CaseStatus, name="case_status"), default=CaseStatus.open)
+    match_source: Mapped[MatchSource] = mapped_column(
+        Enum(MatchSource, name="match_source"), default=MatchSource.auto, server_default="auto"
+    )
     dismiss_reason: Mapped[DismissReason | None] = mapped_column(
         Enum(DismissReason, name="dismiss_reason_code"), nullable=True
     )

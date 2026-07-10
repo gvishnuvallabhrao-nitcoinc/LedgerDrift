@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.models.recovery_case import CaseStatus, DismissReason
+from app.models.recovery_case import CaseStatus, DismissReason, MatchSource
 
 
 class RecoveryCaseOut(BaseModel):
@@ -16,6 +16,7 @@ class RecoveryCaseOut(BaseModel):
     delta_amount: float
     confidence_score: float
     status: CaseStatus
+    match_source: MatchSource
     dismiss_reason: DismissReason | None
     evidence: dict
     created_at: datetime

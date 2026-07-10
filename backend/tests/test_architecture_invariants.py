@@ -13,6 +13,7 @@ STRUCTURED_DATA_MODULES = [
     "app/services/connectors/base.py",
     "app/services/connectors/csv_connector.py",
     "app/services/connectors/hubspot_connector.py",
+    "app/services/connectors/xero_connector.py",
     "app/services/reconciliation.py",
     "app/api/routes/invoices.py",
 ]

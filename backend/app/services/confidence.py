@@ -9,11 +9,31 @@ from dataclasses import dataclass, field
 from dateutil import parser as date_parser
 
 # Plausible ranges used purely as sanity bounds, not business logic.
+# "discount" is deliberately absent — a discount is legitimately extracted
+# either as a percent (0-100) or a flat currency amount (see the "usd,
+# percent, usd_per_unit" unit options in extraction.py's schema; a tabular
+# contract stating "-$3,600.00" next to a "20%" label is real, common
+# input), and the two need different plausible ranges. Resolved in
+# run_sanity_checks() based on whether the term's unit is percent-shaped.
 PLAUSIBLE_RANGES = {
     "escalator": (0.0, 25.0),   # % annual escalator
-    "discount": (0.0, 100.0),   # % discount
     "price": (0.0, 10_000_000.0),
     "entitlement": (0.0, 10_000_000.0),
+}
+DISCOUNT_PERCENT_RANGE = (0.0, 100.0)
+DISCOUNT_CURRENCY_RANGE = (0.0, 10_000_000.0)
+
+# Common ISO 4217 currency codes, checked in addition to the contract's own
+# configured currency — found via live testing that hardcoding only
+# {contract_currency, "usd"} wrongly failed unit_recognized (and therefore
+# hard-capped confidence) for a completely legitimate INR contract, because
+# the customer record defaulted to USD and nothing had corrected it. A
+# recognized-but-mismatched currency is still a real signal worth having
+# (e.g. it'll still reject "bananas" as a unit), just not this falsely
+# narrow.
+COMMON_CURRENCY_CODES = {
+    "usd", "eur", "gbp", "inr", "aud", "cad", "jpy", "cny", "sgd", "aed",
+    "chf", "nzd", "zar", "brl", "mxn", "hkd", "sek", "nok", "dkk",
 }
 
 # Checks that bear on whether the extracted *value* itself is trustworthy —
@@ -56,9 +76,15 @@ def run_sanity_checks(
     no_expiration: bool = False,
 ) -> SanityResult:
     checks: dict[str, bool] = {}
+    is_percent = unit.lower() in {"percent", "%"}
 
-    # 1. Value is within a plausible range for its term type.
-    low, high = PLAUSIBLE_RANGES.get(term_type, (0.0, float("inf")))
+    # 1. Value is within a plausible range for its term type. Discount is
+    #    special-cased: its range depends on whether it's percent- or
+    #    currency-denominated (see PLAUSIBLE_RANGES' comment above).
+    if term_type == "discount":
+        low, high = DISCOUNT_PERCENT_RANGE if is_percent else DISCOUNT_CURRENCY_RANGE
+    else:
+        low, high = PLAUSIBLE_RANGES.get(term_type, (0.0, float("inf")))
     checks["value_in_plausible_range"] = low <= value <= high
 
     # 2. Value is non-negative (no term type in this product is legitimately negative).
@@ -77,11 +103,11 @@ def run_sanity_checks(
     else:
         checks["date_parses"] = not _is_date_required(term_type, no_expiration)
 
-    # 4. Unit/currency consistency: monetary terms should be tagged with the
-    #    contract's own currency or a recognized percent/unit label.
-    monetary_units = {contract_currency.lower(), "usd", "usd_per_unit"}
-    percent_units = {"percent", "%"}
-    is_percent = unit.lower() in percent_units
+    # 4. Unit/currency consistency: monetary terms should be tagged with a
+    #    recognized currency (the contract's own, or any common ISO code —
+    #    see COMMON_CURRENCY_CODES) or a recognized percent label.
+    monetary_units = COMMON_CURRENCY_CODES | {contract_currency.lower()}
+    monetary_units |= {f"{code}_per_unit" for code in monetary_units}
     checks["unit_recognized"] = is_percent or unit.lower() in monetary_units
 
     # 5. Percent values reported as a decimal fraction (e.g. 0.06 for "6%")

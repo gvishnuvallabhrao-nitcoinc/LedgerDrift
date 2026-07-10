@@ -69,6 +69,7 @@ def run_extraction_pipeline(db: Session, contract: Contract, contract_text: str)
             no_expiration=raw.get("no_expiration", False),
             confidence_score=combined,
             source_clause_text=raw["source_clause_text"],
+            product_name=raw.get("product_name"),
             source_location=raw["source_location"],
             review_status=review_status,
             sanity_checks=sanity.checks,

@@ -119,7 +119,7 @@ backend/
       pipeline.py      extraction -> confidence -> routing, end to end
       reconciliation.py  diff engine: entitlements vs. invoice line items
       scoring.py       scikit-learn leakage ranking (impact + confidence)
-      connectors/      pluggable invoice sources (csv, hubspot)
+      connectors/      pluggable invoice sources (csv, hubspot, xero)
     workers/     Celery app + tasks (contract processing, scheduled recon)
   alembic/       migrations
   scripts/       reset_demo_data.py — clear a customer's ingestion data
@@ -130,9 +130,99 @@ frontend/
   src/
     api/         typed fetch client
     auth/        JWT auth context
-    pages/       Ingestion, Verification queue (Gate 1), Finance review
+    pages/       Dashboard (ROI aggregates + monthly trend), Ingestion,
+                 Verification queue (Gate 1), Unmatched lines (manual term
+                 linking for the matcher's silent misses), Finance review
                  queue (Gate 2), Case detail
 ```
+
+## Xero connector (Phase 5)
+
+Alongside CSV upload and the HubSpot connector, `POST /invoices/sync/xero`
+(and the "Sync from Xero" button on the Ingestion page) pulls invoices from
+Xero's Accounting API. Picked over QuickBooks because Xero's developer
+sandbox is free with no regional restrictions. **Verified live** against a
+real Xero demo company — confirmed working end to end, not just tested with
+mocks.
+
+**Real bug found via that live test**: Xero's `GET /Invoices` list endpoint
+always returns `LineItems: []`, even for an invoice with a real, non-zero
+`Total` — confirmed against an actual $8,000 invoice that came back with an
+empty line items array. Full line item detail only comes back from
+`GET /Invoices/{InvoiceID}`. The connector now does a list call followed by
+a per-invoice detail fetch (the same shape `HubSpotConnector` already uses
+for deals/line-items) — without this, every Xero-synced invoice would have
+silently produced zero recovery cases regardless of real discrepancies,
+since reconciliation matches against `line_items`.
+
+This connector takes an already-obtained OAuth2 access token + tenant id
+rather than performing the authorization flow itself — building a full
+authorization-code flow (callback route, per-customer token storage,
+refresh-token rotation) is a separate, larger piece of work than a single
+connector, and isn't worth doing until there's an actual customer live on
+Xero. To get a token for manual testing against the free demo company:
+
+1. Create a free account at [developer.xero.com](https://developer.xero.com)
+   and create an app (My Apps → New app → Web app). Company/application URL
+   can be anything valid (e.g. your repo URL). For the redirect URI, use
+   `https://oauth.pstmn.io/v1/callback` (Postman's official OAuth
+   redirect-catcher) rather than a `localhost` URL — Xero rejected
+   `https://localhost/callback` with `invalid_redirect_uri` in testing;
+   `oauth.pstmn.io` is a real HTTPS domain and also displays the code
+   directly instead of erroring.
+2. **Scope name**: Xero's docs/examples often show `accounting.transactions`,
+   but that scope no longer exists on newer apps — asking for it fails with
+   `invalid_scope`. Use **`accounting.invoices.read`** instead (visible in
+   the app's own Scopes reference list); combined with the standard OIDC
+   scopes that's:
+   `scope=openid profile email accounting.invoices.read offline_access`
+3. Visit (URL-encode the scope's spaces as `%20`, not literal spaces —
+   some browsers mishandle a raw space in the query string):
+   ```
+   https://login.xero.com/identity/connect/authorize?response_type=code&client_id=YOUR_CLIENT_ID&redirect_uri=https://oauth.pstmn.io/v1/callback&scope=openid%20profile%20email%20accounting.invoices.read%20offline_access&state=123
+   ```
+   Authorize against the automatically-provisioned "Demo Company". You'll
+   land on the Postman callback page/a blank page — either way, the code is
+   in the **browser address bar**, not necessarily the page content:
+   `...callback?code=THE_CODE&scope=...&state=123`.
+4. **Exchange it immediately** — Xero authorization codes expire in only a
+   few minutes and are single-use, so have this ready *before* you get the
+   code, then paste the code in and run it right away:
+   - PowerShell (plain `curl` is aliased to `Invoke-WebRequest` there and
+     won't parse `-u`/`-d` flags — use `curl.exe` explicitly, or better,
+     `Invoke-RestMethod`):
+     ```powershell
+     $body = @{
+         grant_type   = "authorization_code"
+         code         = "THE_CODE"
+         redirect_uri = "https://oauth.pstmn.io/v1/callback"
+     }
+     $pair = "YOUR_CLIENT_ID:YOUR_CLIENT_SECRET"
+     $base64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($pair))
+     $headers = @{ Authorization = "Basic $base64" }
+     Invoke-RestMethod -Uri "https://identity.xero.com/connect/token" -Method Post -Body $body -Headers $headers
+     ```
+   - bash/Linux/Mac:
+     `curl -u YOUR_CLIENT_ID:YOUR_CLIENT_SECRET -d grant_type=authorization_code -d code=THE_CODE -d redirect_uri=https://oauth.pstmn.io/v1/callback https://identity.xero.com/connect/token`
+
+   The response's `access_token` is what you need. It expires in 30
+   minutes — once you've done this manual flow once, `refresh_token` from
+   the same response lets you skip it going forward; see
+   [XERO_TOKEN_REFRESH.md](XERO_TOKEN_REFRESH.md) for the one-command
+   refresh path. If you get `invalid_grant`/"expired" or "not found", the
+   code was stale or reused — go back to step 3 for a fresh one and
+   exchange it faster.
+5. Get your tenant id:
+   `curl -H "Authorization: Bearer ACCESS_TOKEN" https://api.xero.com/connections`
+6. Set `XERO_ACCESS_TOKEN` / `XERO_TENANT_ID` in `.env`, restart the
+   backend, then use "Sync from Xero" or `POST /invoices/sync/xero`.
+
+Note: this whole manual flow is fiddly by nature (short-lived codes, exact
+redirect-URI matching, browser-specific quirks) — the connector's core
+logic (auth headers, invoice normalization) is already covered by
+`tests/test_xero_connector.py` using mocked HTTP responses, so a live
+end-to-end run isn't required to trust the connector, only to confirm it
+against a real account when you have time to spare.
 
 ## Local development without Docker
 

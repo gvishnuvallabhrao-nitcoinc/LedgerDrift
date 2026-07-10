@@ -22,6 +22,21 @@ export function deltaKind(deltaAmount: number): { label: string; className: stri
     : { label: "Over-billed", className: "negative" };
 }
 
+/** Formats an amount using the customer's actual currency (e.g. ₹1,00,000
+ * for INR), not a hardcoded $ — a hardcoded $ on a non-USD case is
+ * genuinely misleading, not just cosmetic (found live: an INR case would
+ * have displayed as "$92,000", ~83x its real USD-equivalent value). Falls
+ * back to a plain "<code> <amount>" if the browser doesn't recognize the
+ * currency code. */
+export function formatCurrency(amount: number, currencyCode: string | undefined): string {
+  const code = (currencyCode || "USD").toUpperCase();
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(amount);
+  } catch {
+    return `${code} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+  }
+}
+
 export interface Customer {
   id: string;
   name: string;
@@ -47,6 +62,7 @@ export interface ContractTerm {
   no_expiration: boolean;
   confidence_score: number;
   source_clause_text: string;
+  product_name: string | null;
   source_location: string;
   review_status: ReviewStatus;
   sanity_checks: Record<string, boolean>;
@@ -58,6 +74,91 @@ export interface Invoice {
   source_system: string;
   invoice_date: string;
   line_items: Array<{ description: string; quantity: number; unit_price: number; amount: number }>;
+  raw_payload: Record<string, unknown>;
+  source_file: string | null;
+  created_at: string;
+}
+
+export interface XeroContact {
+  contact_id: string;
+  name: string;
+  invoice_count: number;
+  total_amount: number;
+  currency_code: string;
+  matched_customer_id: string | null;
+}
+
+export type RunStatus = "running" | "completed" | "failed";
+
+/** An invoice line item the automatic keyword matcher linked to zero
+ * approved contract terms — a silent false negative until a human either
+ * approves a term that matches it or manually links it to one. */
+export interface UnmatchedLine {
+  invoice_id: string;
+  invoice_date: string;
+  source_system: string;
+  line_index: number;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  amount: number;
+}
+
+export interface ManualMatchResult {
+  manual_match_id: string;
+  recovery_case_id: string | null;
+  expected_amount: number;
+  billed_amount: number;
+  delta_amount: number;
+  case_created: boolean;
+  message: string;
+}
+
+export interface ReconciliationRun {
+  id: string;
+  customer_id: string;
+  status: RunStatus;
+  cases_created: number;
+  error: string;
+  created_at: string;
+}
+
+/** One per currency — amounts are never summed across currencies (an
+ * "all customers" total blending INR and USD would be meaningless). */
+export interface DashboardTotals {
+  currency: string;
+  identified_recoverable: number;
+  identified_overbilled: number;
+  identified_count: number;
+  pending_total: number;
+  pending_count: number;
+  resolved_total: number;
+  resolved_count: number;
+  dismissed_total: number;
+  dismissed_count: number;
+}
+
+export interface DashboardTrendPoint {
+  month: string;
+  currency: string;
+  recoverable: number;
+  overbilled: number;
+  case_count: number;
+}
+
+export interface DashboardData {
+  totals: DashboardTotals[];
+  trend: DashboardTrendPoint[];
+}
+
+/** One append-only audit-trail entry — who did what, when, and the values
+ * at the time (e.g. the AI's original delta vs. a human's adjusted one). */
+export interface AuditEntry {
+  id: string;
+  action: string;
+  entity_type: string;
+  actor_email: string;
+  details: Record<string, unknown>;
   created_at: string;
 }
 
@@ -71,12 +172,27 @@ export interface RecoveryCase {
   delta_amount: number;
   confidence_score: number;
   status: CaseStatus;
+  /** "manual" when a human linked the invoice line to the term from the
+   * Unmatched lines view, rather than the automatic keyword matcher. */
+  match_source: "auto" | "manual";
   dismiss_reason: DismissReason | null;
   evidence: {
     clause_text: string;
     source_location: string;
     invoice_line_refs: Array<{ description: string; amount: number }>;
     matched_term_ids: string[];
+    /** Item 4 currency guard: set when the matched term(s) are denominated
+     * in a different currency than the invoice. Amounts on such a case are
+     * zeroed — comparing them was refused, not computed. */
+    currency_mismatch?: boolean;
+    currency_mismatch_details?: { invoice_currency: string; term_currencies: string[] };
+    calculation_breakdown?: Array<{
+      term_id: string;
+      label: string;
+      term_type: "price" | "escalator" | "discount";
+      amount: number | string;
+      running_total: number;
+    }>;
   };
   created_at: string;
 }

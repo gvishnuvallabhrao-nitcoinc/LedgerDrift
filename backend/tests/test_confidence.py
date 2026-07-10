@@ -53,6 +53,26 @@ def test_sanity_checks_allow_zero_percent():
     assert result.checks["percent_not_fraction"] is True
 
 
+def test_currency_denominated_discount_is_plausible():
+    """Regression test: a live tabular contract stated "Year 1 Discount
+    (20%)" with a dollar amount column of "-$3,600.00" — the LLM extracted
+    the literal $3,600 figure with unit="usd" rather than the percentage,
+    a valid choice per extraction.py's schema. value_in_plausible_range
+    previously always used the percent range (0-100) for every discount
+    regardless of unit, so 3600 failed as "not a plausible percent" even
+    though it's a perfectly plausible dollar discount on an $18,000
+    contract — tanking confidence to 37.5% and forcing pending_review on a
+    correct extraction."""
+    result = run_sanity_checks("discount", 3600.0, "usd", "2026-01-01")
+    assert result.checks["value_in_plausible_range"] is True
+    assert result.passed
+
+
+def test_percent_denominated_discount_still_bounded_to_100():
+    result = run_sanity_checks("discount", 300.0, "percent", "2026-01-01")
+    assert result.checks["value_in_plausible_range"] is False
+
+
 # --- Regression tests: effective_date must not be required for every term_type ---
 
 
@@ -119,3 +139,23 @@ def test_critical_failure_still_hard_caps():
 
     score = combine_confidence(0.99, sanity)
     assert score <= 0.5
+
+
+# --- Regression test: a legitimate non-USD currency must not fail unit_recognized ---
+
+
+def test_non_usd_currency_is_recognized_even_when_contract_currency_is_wrong():
+    """Live-testing bug: a customer record defaulted to USD (the 'Add
+    customer' form didn't expose a currency field), so an INR contract's
+    'INR' unit failed unit_recognized against the wrong assumed currency —
+    a critical check, so it hard-capped confidence and blocked every price
+    term from auto-approving. unit_recognized must accept common real
+    currencies generally, not just whatever the customer record happens to
+    have configured."""
+    sanity = run_sanity_checks("price", 8_300_000.0, "INR", "2026-01-01", contract_currency="USD")
+    assert sanity.checks["unit_recognized"] is True
+
+
+def test_unrecognized_unit_still_fails():
+    sanity = run_sanity_checks("price", 100.0, "bananas", "2026-01-01", contract_currency="USD")
+    assert sanity.checks["unit_recognized"] is False

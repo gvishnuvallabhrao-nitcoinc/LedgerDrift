@@ -2,39 +2,49 @@ import { FormEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
+// The two review gates are the product's core architecture (they serve
+// different people and are never merged) — the flow must show BOTH, not
+// imply extraction feeds reconciliation directly.
 const FLOW_STEPS = [
-  { label: "Contract", detail: "PDF / text" },
-  { label: "LLM Extraction", detail: "structured + verified" },
-  { label: "Reconciliation", detail: "diff vs. invoices" },
+  { label: "Contract", detail: "PDF / text / Xero" },
+  { label: "LLM Extraction", detail: "structured output" },
+  { label: "Verify", detail: "Gate 1 · contract ops", gate: true },
+  { label: "Reconcile", detail: "diff vs. invoices" },
   { label: "Recovery Case", detail: "$ + evidence" },
+  { label: "Finance Review", detail: "Gate 2 · confirm / dismiss", gate: true },
 ];
 
 const HERO_FEATURES = [
-  { title: "Evidence-backed", desc: "Every dollar traces to a clause and an invoice line." },
-  { title: "Confidence-gated", desc: "Low-confidence extractions wait for human approval." },
-  { title: "Continuous", desc: "Reconciliation reruns automatically, never duplicates." },
+  { title: "Evidence-backed", desc: "Every dollar traces to a clause, an invoice line, and the exact calculation." },
+  { title: "Two human gates", desc: "A data-quality gate after extraction, a business gate before any claim — never merged." },
+  { title: "Continuous", desc: "Reconciliation re-runs on every approval and on a daily sweep — idempotent, never duplicated." },
 ];
 
 const HOW_IT_WORKS = [
   {
     n: "01",
-    title: "Upload contracts & invoices",
-    desc: "PDF/text contracts and ERP invoice CSVs, ingested in minutes. No live connector required to see your first result.",
+    title: "Upload or sync",
+    desc: "PDF/text contracts and invoice CSVs, or pull invoices straight from Xero. No manual data entry — ingested in minutes.",
   },
   {
     n: "02",
     title: "Structured LLM extraction",
-    desc: "Every price, escalator, discount, and entitlement clause is extracted with a confidence score and the exact source citation — never free-text guessing.",
+    desc: "Every price, escalator, discount, and entitlement clause is extracted as structured output with a confidence score and the exact source citation — never free-text guessing.",
   },
   {
     n: "03",
-    title: "Confidence-gated verification",
-    desc: "High-confidence terms auto-approve. Everything else waits in a human review queue before it can ever affect a dollar figure.",
+    title: "Gate 1 — verification",
+    desc: "Model confidence plus rules-based sanity checks route each term: high confidence auto-approves, everything else waits for contract ops in the Verification queue before it can affect a dollar figure.",
   },
   {
     n: "04",
-    title: "Diff & recover",
-    desc: "The reconciliation engine matches entitlements to invoice line items and opens a ranked, evidence-backed recovery case for every discrepancy found.",
+    title: "Reconcile & flag",
+    desc: "The diff engine matches approved terms to invoice line items and opens an evidence-backed case per discrepancy. Lines that match nothing are surfaced, not silently dropped; cross-currency comparisons are refused, not guessed.",
+  },
+  {
+    n: "05",
+    title: "Gate 2 — Finance decides",
+    desc: "Finance confirms, adjusts, or dismisses each dollar-ranked case — dismissing requires a reason code, and every decision lands in an append-only audit trail.",
   },
 ];
 
@@ -45,12 +55,30 @@ const STATS = [
 ];
 
 const DETAILED_FEATURES = [
-  { title: "Evidence-backed", desc: "Every recovery case shows the source clause, contract reference, and invoice line item — Finance verifies in one click." },
-  { title: "Confidence-gated", desc: "Model-reported confidence plus rules-based sanity checks decide auto-approve vs. human review. No exceptions." },
-  { title: "Continuous, not a one-time audit", desc: "Scheduled reconciliation sweeps catch drift as new invoices land, not just at onboarding." },
-  { title: "No black-box numbers", desc: "Every dollar figure surfaced to a user is traceable to source data. If it can't be traced, it isn't shown." },
-  { title: "Idempotent by design", desc: "Re-running reconciliation is always safe — the same term/invoice pair can never open a duplicate case." },
-  { title: "Built for Finance, not a chatbot", desc: "A dollar-ranked review queue for CFOs and Controllers — never a chat-with-your-contracts feature." },
+  {
+    title: "Evidence-backed, down to the arithmetic",
+    desc: "Every case shows the source clause, the original contract file, the invoice line, and a step-by-step calculation breakdown. If a number can't be traced, it isn't shown.",
+  },
+  {
+    title: "Two separate review gates",
+    desc: "Contract ops answers \"is this extraction correct?\" before a term enters reconciliation; Finance answers \"is this worth pursuing?\" before anything reaches a customer. Different people, different questions — never one queue.",
+  },
+  {
+    title: "Append-only audit trail",
+    desc: "Who approved a term, at what confidence; who adjusted a case, and what the AI's original figure was; who dismissed, and why. Every decision is logged and none can be edited away.",
+  },
+  {
+    title: "Nothing slips silently",
+    desc: "Invoice lines the matcher can't link are surfaced for manual matching instead of vanishing, and a term in one currency is never compared against an invoice in another — flagged for review, not guessed.",
+  },
+  {
+    title: "Continuous, not a one-time audit",
+    desc: "Reconciliation re-runs on every term approval and a daily scheduled sweep. Re-runs are idempotent — the same term/invoice pair can never open a duplicate case.",
+  },
+  {
+    title: "Built for Finance, not a chatbot",
+    desc: "A dollar-ranked review queue and an ROI dashboard for CFOs and Controllers — never a chat-with-your-contracts feature.",
+  },
 ];
 
 export default function LoginPage() {
@@ -74,6 +102,22 @@ export default function LoginPage() {
       } else {
         await signup(orgName, email, password);
       }
+      navigate("/cases");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // import.meta.env.DEV is false in a production build (Vite strips it at
+  // build time), so this never ships — it's purely a local time-saver for
+  // not retyping the seeded demo login on every reload during development.
+  async function handleDevLogin() {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login("demo@acme.com", "password123");
       navigate("/cases");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -118,14 +162,14 @@ export default function LoginPage() {
             <div className="flow-diagram fade-in-up" style={{ animationDelay: "260ms" }}>
               {FLOW_STEPS.map((step, i) => (
                 <div className="flow-step-wrap" key={step.label}>
-                  <div className="flow-step">
+                  <div className={`flow-step${step.gate ? " gate" : ""}`}>
                     <span className="flow-dot" />
                     <div className="flow-label">{step.label}</div>
                     <div className="flow-detail">{step.detail}</div>
                   </div>
                   {i < FLOW_STEPS.length - 1 && (
                     <div className="flow-connector">
-                      <span className="flow-pulse" style={{ animationDelay: `${i * 0.5}s` }} />
+                      <span className="flow-pulse" style={{ animationDelay: `${i * 0.4}s` }} />
                     </div>
                   )}
                 </div>
@@ -180,6 +224,18 @@ export default function LoginPage() {
             <button type="submit" className="primary submit-btn" disabled={submitting}>
               {submitting ? "Please wait..." : mode === "login" ? "Log in" : "Create account"}
             </button>
+
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                className="submit-btn"
+                style={{ marginTop: 8 }}
+                onClick={handleDevLogin}
+                disabled={submitting}
+              >
+                Dev quick login (demo@acme.com)
+              </button>
+            )}
           </form>
         </div>
       </div>

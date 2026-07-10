@@ -43,6 +43,15 @@ class ContractTerm(Base, UUIDPk, TimestampMixin):
     # --- Section 5 verification fields (non-negotiable) ---
     confidence_score: Mapped[float] = mapped_column(default=0.0)
     source_clause_text: Mapped[str] = mapped_column(String)
+    # Product/service/entitlement name, when the contract identifies one —
+    # kept separate from source_clause_text (which stays a clean, exact
+    # evidence quote per Section 5) so it can widen reconciliation matching
+    # without polluting what Finance sees as "the source clause." Found
+    # necessary live: a structured/tabular contract had "Enterprise AI
+    # License" as a Product Name field in a different row than the price,
+    # so no keyword-overlap matcher using source_clause_text alone could
+    # ever connect it to an invoice line saying "Enterprise AI License".
+    product_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
     source_location: Mapped[str] = mapped_column(String(256))  # e.g. "page 3, section 4.2"
     review_status: Mapped[ReviewStatus] = mapped_column(
         Enum(ReviewStatus, name="review_status"), default=ReviewStatus.pending_review

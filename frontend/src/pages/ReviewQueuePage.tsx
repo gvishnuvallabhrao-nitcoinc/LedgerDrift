@@ -5,6 +5,9 @@ import type { ContractTerm } from "../api/types";
 export default function ReviewQueuePage() {
   const [terms, setTerms] = useState<ContractTerm[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   async function refresh() {
     try {
@@ -19,8 +22,22 @@ export default function ReviewQueuePage() {
   }, []);
 
   async function handleAction(term: ContractTerm, action: "approve" | "reject") {
-    await reviewContractTerm(term.id, action);
-    await refresh();
+    setSubmittingId(term.id);
+    setActionMessage(null);
+    setActionError(null);
+    try {
+      await reviewContractTerm(term.id, action);
+      await refresh();
+      setActionMessage(
+        action === "approve"
+          ? `Approved ${term.term_type} term — reconciliation is running for its customer now, check the Finance Review Queue shortly.`
+          : `Rejected ${term.term_type} term — it will not be used in reconciliation.`
+      );
+    } catch (err) {
+      setActionError(String(err));
+    } finally {
+      setSubmittingId(null);
+    }
   }
 
   return (
@@ -34,6 +51,8 @@ export default function ReviewQueuePage() {
       </p>
 
       {error && <p className="error">{error}</p>}
+      {actionMessage && <p className="status">✓ {actionMessage}</p>}
+      {actionError && <p className="error">{actionError}</p>}
       {terms.length === 0 && !error && <p className="empty">Nothing pending review.</p>}
 
       <div className="card-list">
@@ -52,6 +71,9 @@ export default function ReviewQueuePage() {
                   : "no date in source"}
             </p>
             <blockquote>{term.source_clause_text}</blockquote>
+            {term.product_name && (
+              <p className="source-location">Product: <strong>{term.product_name}</strong></p>
+            )}
             <p className="source-location">{term.source_location}</p>
             <div className="sanity-checks">
               {Object.entries(term.sanity_checks).map(([check, passed]) => (
@@ -61,11 +83,19 @@ export default function ReviewQueuePage() {
               ))}
             </div>
             <div className="actions">
-              <button className="primary" onClick={() => handleAction(term, "approve")}>
-                Approve
+              <button
+                className="primary"
+                onClick={() => handleAction(term, "approve")}
+                disabled={submittingId === term.id}
+              >
+                {submittingId === term.id ? "Working..." : "Approve"}
               </button>
-              <button className="danger" onClick={() => handleAction(term, "reject")}>
-                Reject
+              <button
+                className="danger"
+                onClick={() => handleAction(term, "reject")}
+                disabled={submittingId === term.id}
+              >
+                {submittingId === term.id ? "Working..." : "Reject"}
               </button>
             </div>
           </div>

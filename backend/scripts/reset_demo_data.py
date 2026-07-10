@@ -2,8 +2,8 @@
 """Clears ingestion/reconciliation data for a customer (or all customers) so
 there's a clean slate before a demo.
 
-Deletes recovery_cases, reconciliation_runs, contract_terms, contracts, and
-invoices for the targeted customer(s). Customers themselves are left intact
+Deletes manual_matches, recovery_cases, reconciliation_runs, contract_terms,
+contracts, and invoices for the targeted customer(s). Customers themselves are left intact
 unless --delete-customer is also passed — the point is to wipe a customer's
 *data*, not necessarily the customer record.
 
@@ -27,6 +27,7 @@ from app.models.contract import Contract  # noqa: E402
 from app.models.contract_term import ContractTerm  # noqa: E402
 from app.models.customer import Customer  # noqa: E402
 from app.models.invoice import Invoice  # noqa: E402
+from app.models.manual_match import ManualMatch  # noqa: E402
 from app.models.reconciliation_run import ReconciliationRun  # noqa: E402
 from app.models.recovery_case import RecoveryCase  # noqa: E402
 
@@ -47,6 +48,8 @@ def list_customers(db) -> None:
 def reset_customer(db, customer: Customer, delete_customer: bool) -> None:
     contract_ids = [row[0] for row in db.query(Contract.id).filter(Contract.customer_id == customer.id)]
 
+    # manual_matches references invoices/terms/cases, so it goes first.
+    db.query(ManualMatch).filter(ManualMatch.customer_id == customer.id).delete(synchronize_session=False)
     db.query(RecoveryCase).filter(RecoveryCase.customer_id == customer.id).delete(synchronize_session=False)
     db.query(ReconciliationRun).filter(ReconciliationRun.customer_id == customer.id).delete(
         synchronize_session=False

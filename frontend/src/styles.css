@@ -1,13 +1,17 @@
 :root {
   color-scheme: light;
-  --bg: #f6f7f9;
+  --bg: #f5f6f9;
   --card: #ffffff;
-  --border: #e2e5ea;
-  --text: #1a1d23;
-  --muted: #6b7280;
+  --border: #e4e7ee;
+  --text: #171a21;
+  --muted: #667085;
   --primary: #1f4bd8;
+  --primary-soft: #eef2fd;
   --danger: #c0362c;
   --positive: #146c2e;
+  --radius: 12px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -19,6 +23,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 .app-shell {
@@ -26,28 +31,59 @@ body {
 }
 
 .topnav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 14px 24px;
-  background: var(--card);
+  gap: 6px;
+  padding: 10px 24px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
 
 .topnav .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
-  margin-right: 12px;
+  font-size: 15px;
+  margin-right: 18px;
+}
+
+.topnav .brand .logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #3b5bff, #16b8a6);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .topnav a {
   color: var(--muted);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 8px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.topnav a:hover {
+  color: var(--text);
+  background: #f0f2f7;
 }
 
 .topnav a.active {
   color: var(--primary);
   font-weight: 600;
+  background: var(--primary-soft);
 }
 
 .topnav .logout {
@@ -55,9 +91,9 @@ body {
 }
 
 main {
-  max-width: 960px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 28px 24px 56px;
 }
 
 /* The landing/auth page is full-bleed, not a constrained dashboard page. */
@@ -68,20 +104,37 @@ main:has(.auth-shell) {
 }
 
 .page h2 {
-  margin-bottom: 4px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 6px;
+}
+
+.page h3 {
+  font-size: 16px;
+  font-weight: 650;
 }
 
 .subtitle {
   color: var(--muted);
   margin-top: 0;
+  margin-bottom: 22px;
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 760px;
 }
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 20px;
   margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.card > h3:first-child {
+  margin-top: 0;
 }
 
 .card-list {
@@ -104,12 +157,23 @@ main:has(.auth-shell) {
   flex-wrap: wrap;
 }
 
+.filters {
+  margin-bottom: 14px;
+}
+
 .filters button {
-  background: none;
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 6px 14px;
   cursor: pointer;
+  font-size: 13px;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.filters button:hover:not(.active) {
+  border-color: #c9cfdb;
+  background: #f8f9fc;
 }
 
 .filters button.active {
@@ -121,10 +185,25 @@ main:has(.auth-shell) {
 button {
   border: 1px solid var(--border);
   background: var(--card);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 8px 14px;
   cursor: pointer;
   font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+button:hover:not(:disabled) {
+  border-color: #c9cfdb;
+  box-shadow: var(--shadow-sm);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 button.primary {
@@ -133,10 +212,20 @@ button.primary {
   border-color: var(--primary);
 }
 
+button.primary:hover:not(:disabled) {
+  background: #1a41bd;
+  border-color: #1a41bd;
+}
+
 button.danger {
   background: white;
   color: var(--danger);
+  border-color: #e7b6b1;
+}
+
+button.danger:hover:not(:disabled) {
   border-color: var(--danger);
+  background: #fdf6f5;
 }
 
 button:disabled,
@@ -149,9 +238,19 @@ input:disabled::file-selector-button {
 input,
 select {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: 8px;
+  padding: 8px 12px;
   font-size: 14px;
+  background: var(--card);
+  color: var(--text);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(31, 75, 216, 0.12);
+  outline: none;
 }
 
 label {
@@ -179,11 +278,13 @@ blockquote {
 
 .badge {
   display: inline-block;
-  padding: 2px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 12px;
+  font-weight: 600;
   background: #eef1f6;
   color: #374151;
+  white-space: nowrap;
 }
 
 .badge.open,
@@ -227,19 +328,46 @@ blockquote {
 
 table.cases-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 
 table.cases-table th,
 table.cases-table td {
-  padding: 10px 12px;
+  padding: 11px 14px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   font-size: 14px;
+}
+
+table.cases-table th {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  background: #fafbfd;
+}
+
+table.cases-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+table.cases-table tbody tr {
+  transition: background-color 0.1s ease;
+}
+
+table.cases-table tbody tr:hover {
+  background: #fafbfe;
+}
+
+table.cases-table td {
+  font-variant-numeric: tabular-nums;
 }
 
 td.positive {
@@ -250,6 +378,16 @@ td.positive {
 td.negative {
   color: var(--danger);
   font-weight: 600;
+}
+
+table.calc-breakdown {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.calc-breakdown td {
+  padding: 6px 4px;
+  font-size: 14px;
 }
 
 .delta-amount {
@@ -485,17 +623,28 @@ td.negative {
 }
 
 .flow-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: #eef1f8;
   white-space: nowrap;
 }
 
 .flow-detail {
-  font-size: 10px;
+  font-size: 9.5px;
   color: #7c86a8;
   margin-top: 2px;
   white-space: nowrap;
+}
+
+/* The two human gates are the product's core architecture — visually
+   distinct from the automated steps, amber instead of the brand gradient. */
+.flow-step.gate .flow-dot {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+}
+
+.flow-step.gate .flow-label {
+  color: #fcd34d;
 }
 
 .flow-connector {
@@ -673,11 +822,11 @@ td.negative {
 
 .how-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 28px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 24px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .how-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -863,4 +1012,172 @@ td.negative {
   .fade-in-up {
     animation: none !important;
   }
+}
+
+/* --- ROI dashboard (roadmap item 2) --- */
+
+.dashboard-section {
+  margin-top: 24px;
+}
+
+.dashboard-section h3 {
+  margin: 0 0 12px;
+}
+
+.kpi-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kpi-tile {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.kpi-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chart-card {
+  padding: 16px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.chart-header h4 {
+  margin: 0 0 8px;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.chart-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.chart-tick {
+  font-size: 11px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(26, 29, 35, 0.12);
+  padding: 8px 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.chart-table {
+  margin-top: 12px;
+}
+
+.chart-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Audit trail activity list (roadmap item 3) --- */
+
+.activity-list li {
+  margin-bottom: 10px;
+}
+
+.activity-when {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 6px;
+}
+
+/* --- Finance queue grouped-by-customer view --- */
+
+.customer-group {
+  margin-bottom: 28px;
+}
+
+.customer-group-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.customer-group-header h3 {
+  margin: 0;
+}
+
+.group-footnote {
+  margin-top: 6px;
+}
+
+/* --- Currency-mismatch warning (roadmap item 4) --- */
+
+.badge.mismatch {
+  background: #fff4e5;
+  color: #b45309;
+}
+
+.mismatch-banner {
+  background: #fff4e5;
+  border: 1px solid #f0c987;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+}
+
+.mismatch-banner p {
+  margin: 6px 0 0;
 }
