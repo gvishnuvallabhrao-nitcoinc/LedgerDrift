@@ -1,0 +1,600 @@
+<style>
+  :root {
+    --ground: #f5f7fb;
+    --surface: #ffffff;
+    --surface-2: #eef1f8;
+    --ink: #0d1424;
+    --ink-soft: #414c66;
+    --muted: #6c7589;
+    --line: #e1e6f0;
+    --line-strong: #cdd4e2;
+    --accent: #2a5bea;
+    --accent-2: #10b3a0;
+    --accent-soft: #e9f0fe;
+    --good: #0f7a3d;
+    --good-soft: #e5f4ea;
+    --bad: #cf443b;
+    --bad-soft: #fdecea;
+    --warn: #b7770d;
+    --warn-soft: #fdf3e2;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+    --maxw: 1120px;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(13, 20, 36, 0.04), 0 6px 20px rgba(13, 20, 36, 0.06);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #090d18;
+      --surface: #111826;
+      --surface-2: #18202f;
+      --ink: #eef1f8;
+      --ink-soft: #b3bccf;
+      --muted: #808baa;
+      --line: #232c3e;
+      --line-strong: #313c52;
+      --accent: #5f86f2;
+      --accent-2: #24c7b2;
+      --accent-soft: #16223a;
+      --good: #45c476;
+      --good-soft: #12251a;
+      --bad: #ef6a60;
+      --bad-soft: #2a1614;
+      --warn: #e2a53f;
+      --warn-soft: #2a2010;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+  }
+  :root[data-theme="light"] {
+    --ground: #f5f7fb; --surface: #ffffff; --surface-2: #eef1f8; --ink: #0d1424;
+    --ink-soft: #414c66; --muted: #6c7589; --line: #e1e6f0; --line-strong: #cdd4e2;
+    --accent: #2a5bea; --accent-2: #10b3a0; --accent-soft: #e9f0fe;
+    --good: #0f7a3d; --good-soft: #e5f4ea; --bad: #cf443b; --bad-soft: #fdecea;
+    --warn: #b7770d; --warn-soft: #fdf3e2;
+    --shadow: 0 1px 2px rgba(13,20,36,0.04), 0 6px 20px rgba(13,20,36,0.06);
+  }
+  :root[data-theme="dark"] {
+    --ground: #090d18; --surface: #111826; --surface-2: #18202f; --ink: #eef1f8;
+    --ink-soft: #b3bccf; --muted: #808baa; --line: #232c3e; --line-strong: #313c52;
+    --accent: #5f86f2; --accent-2: #24c7b2; --accent-soft: #16223a;
+    --good: #45c476; --good-soft: #12251a; --bad: #ef6a60; --bad-soft: #2a1614;
+    --warn: #e2a53f; --warn-soft: #2a2010;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  .doc {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+  }
+  .doc :where(h1, h2, h3, h4) { text-wrap: balance; line-height: 1.2; }
+
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Header band ---------- */
+  .masthead {
+    background:
+      radial-gradient(120% 140% at 88% -10%, rgba(16, 179, 160, 0.18), transparent 55%),
+      radial-gradient(120% 160% at 0% 0%, rgba(42, 91, 234, 0.28), transparent 55%),
+      #0b1120;
+    color: #eef1f8;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    position: relative;
+    overflow: hidden;
+  }
+  .masthead::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
+  .masthead .wrap { padding-top: 40px; padding-bottom: 40px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .logo-mark {
+    width: 40px; height: 40px; border-radius: 11px; flex: none;
+    background: linear-gradient(135deg, #3b5bff, #16b8a6);
+    display: grid; place-items: center; font-weight: 800; font-size: 15px;
+    color: #fff; letter-spacing: 0.02em; box-shadow: 0 4px 14px rgba(22,184,166,0.35);
+  }
+  .brand .name { font-weight: 700; font-size: 18px; letter-spacing: 0.01em; }
+  .brand .kick {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: #93a0c4; margin-top: 1px;
+  }
+  .masthead h1 {
+    margin: 0 0 14px; font-size: clamp(30px, 4.4vw, 46px); font-weight: 800;
+    letter-spacing: -0.02em; max-width: 16ch;
+  }
+  .masthead h1 .tint {
+    background: linear-gradient(100deg, #7fa0ff, #43d6c2);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .lede { color: #b8c1da; font-size: 18px; max-width: 60ch; margin: 0 0 24px; }
+  .lede em { color: #eef1f8; font-style: normal; font-weight: 600; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.02em;
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    color: #d4dbef;
+  }
+  .chip.green { color: #7ee0a2; border-color: rgba(126,224,162,0.3); background: rgba(126,224,162,0.08); }
+
+  /* ---------- Layout with TOC rail ---------- */
+  .shell { display: grid; grid-template-columns: 1fr; gap: 0; }
+  @media (min-width: 1000px) {
+    .shell { grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 48px; }
+    .toc { position: sticky; top: 24px; }
+  }
+  .layout { padding: 44px 24px 80px; max-width: var(--maxw); margin: 0 auto; }
+
+  .toc { font-size: 13.5px; }
+  .toc .toc-label {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.15em;
+    text-transform: uppercase; color: var(--muted); margin: 0 0 12px; padding-left: 14px;
+  }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
+  .toc li { counter-increment: toc; }
+  .toc a {
+    display: flex; gap: 10px; padding: 7px 14px; border-radius: 8px;
+    color: var(--ink-soft); text-decoration: none; border-left: 2px solid transparent;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .toc a::before {
+    content: counter(toc, decimal-leading-zero);
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted); padding-top: 2px;
+  }
+  .toc a:hover { background: var(--surface-2); color: var(--ink); }
+
+  /* ---------- Sections ---------- */
+  section { scroll-margin-top: 24px; margin-bottom: 64px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--accent); margin: 0 0 12px;
+  }
+  .eyebrow::before { content: ""; width: 22px; height: 2px; background: var(--accent); border-radius: 2px; }
+  section h2 { font-size: 26px; font-weight: 750; letter-spacing: -0.015em; margin: 0 0 8px; }
+  section h2 + .sub { color: var(--muted); margin: 0 0 26px; max-width: 62ch; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 22px;
+  }
+  .grid { display: grid; gap: 16px; }
+  @media (min-width: 640px) { .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: repeat(2, 1fr); } }
+
+  .lead-num {
+    font-family: var(--font-mono); font-size: 12px; color: var(--accent-2);
+    font-weight: 600; letter-spacing: 0.04em;
+  }
+  .card h3 { margin: 8px 0 6px; font-size: 16.5px; font-weight: 700; }
+  .card p { margin: 0; color: var(--ink-soft); font-size: 14.5px; }
+
+  /* ---------- Architecture diagram ---------- */
+  .arch-scroll { overflow-x: auto; padding: 4px; }
+  .arch {
+    min-width: 720px; display: grid; gap: 0;
+    grid-template-columns: 1fr 1fr; position: relative;
+  }
+  .lane-head {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 8px 12px; border-radius: 8px; text-align: center; font-weight: 600;
+  }
+  .lane-head.a { color: var(--accent); background: var(--accent-soft); }
+  .lane-head.b { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+  .node {
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px;
+    padding: 13px 15px; text-align: center; box-shadow: var(--shadow); position: relative;
+  }
+  .node .t { font-weight: 680; font-size: 14.5px; }
+  .node .d { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .node.gate { border-color: var(--warn); background: var(--warn-soft); }
+  .node.gate .tag {
+    position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+    font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase;
+    background: var(--warn); color: #fff; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .node.spine { border-color: var(--accent); }
+  .node.terminal { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .node.terminal .d { color: #9fb0d8; }
+  .conn { width: 2px; background: var(--line-strong); margin: 0 auto; height: 22px; }
+  .conn.accent { background: linear-gradient(var(--accent), var(--accent-2)); }
+  .lane { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 18px; }
+  .lane .conn { align-self: center; }
+  .merge-row { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; }
+  .merge-caption {
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+    text-align: center; margin: 2px 0 0;
+  }
+  .invariant {
+    grid-column: 2; margin: 8px 18px 0; font-family: var(--font-mono); font-size: 11px;
+    color: var(--accent-2); border-left: 2px solid var(--accent-2); padding-left: 10px; line-height: 1.5;
+  }
+  .spine-col { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; padding: 0 18px; }
+  .spine-col .node { width: min(440px, 100%); }
+
+  /* ---------- Gates compare ---------- */
+  table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; }
+  table.cmp th, table.cmp td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.cmp thead th { font-size: 11.5px; font-family: var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); }
+  table.cmp thead th:first-child { border-top-left-radius: var(--radius); }
+  table.cmp thead th:last-child { border-top-right-radius: var(--radius); }
+  table.cmp tbody th { font-weight: 600; color: var(--muted); width: 130px; }
+  table.cmp .gate1 { color: var(--accent); font-weight: 700; }
+  table.cmp .gate2 { color: var(--accent-2); font-weight: 700; }
+  .cmp-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  table.cmp tbody tr:last-child td, table.cmp tbody tr:last-child th { border-bottom: none; }
+
+  /* ---------- Demo steps ---------- */
+  .steps { counter-reset: step; display: grid; gap: 14px; }
+  .step {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 18px 20px 18px 20px;
+    display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start;
+  }
+  .step::before {
+    counter-increment: step; content: counter(step);
+    font-family: var(--font-mono); font-weight: 700; font-size: 15px;
+    width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .step h4 { margin: 3px 0 8px; font-size: 16px; }
+  .step .say, .step .click { font-size: 14.5px; margin: 0 0 6px; color: var(--ink-soft); }
+  .step .click { color: var(--muted); }
+  .kbd {
+    font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-2);
+    border: 1px solid var(--line-strong); border-radius: 6px; padding: 1px 7px; color: var(--ink);
+    white-space: nowrap;
+  }
+  .say b { color: var(--ink); }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+
+  .pill {
+    display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+    font-family: var(--font-mono);
+  }
+  .pill.good { background: var(--good-soft); color: var(--good); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+
+  /* callout */
+  .callout {
+    border-left: 3px solid var(--accent); background: var(--accent-soft);
+    padding: 12px 16px; border-radius: 0 10px 10px 0; font-size: 14px; color: var(--ink-soft);
+    margin-top: 16px;
+  }
+  .callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+  .callout b { color: var(--ink); }
+
+  /* FAQ */
+  .faq { display: grid; gap: 12px; }
+  details.qa {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 18px;
+    box-shadow: var(--shadow);
+  }
+  details.qa summary {
+    cursor: pointer; padding: 14px 0; font-weight: 650; font-size: 15.5px; list-style: none;
+    display: flex; justify-content: space-between; gap: 16px; align-items: center;
+  }
+  details.qa summary::-webkit-details-marker { display: none; }
+  details.qa summary::after { content: "+"; font-family: var(--font-mono); color: var(--accent); font-size: 20px; font-weight: 400; }
+  details.qa[open] summary::after { content: "\2013"; }
+  details.qa p { margin: 0 0 16px; color: var(--ink-soft); font-size: 14.5px; }
+
+  /* run box */
+  .run { display: grid; gap: 16px; }
+  @media (min-width: 720px) { .run { grid-template-columns: 1.3fr 1fr; } }
+  pre.term {
+    margin: 0; background: #0b1120; color: #d7def0; border-radius: 12px; padding: 16px 18px;
+    font-family: var(--font-mono); font-size: 13px; line-height: 1.7; overflow-x: auto;
+    border: 1px solid #1c2740;
+  }
+  pre.term .c { color: #6b7a9c; }
+  pre.term .g { color: #7ee0a2; }
+  .facts { display: grid; gap: 10px; }
+  .fact { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+  .fact .k { color: var(--muted); }
+  .fact .v { font-family: var(--font-mono); font-weight: 600; text-align: right; }
+  .fact .v a { color: var(--accent); text-decoration: none; }
+
+  .foot { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 28px 0 8px; text-align: center; }
+  .foot .font-mono { font-family: var(--font-mono); }
+
+  a.jump { color: var(--accent); text-decoration: none; font-weight: 600; }
+  a.jump:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="doc">
+  <header class="masthead">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo-mark">LD</div>
+        <div>
+          <div class="name">LedgerDrift</div>
+          <div class="kick">Demo Playbook</div>
+        </div>
+      </div>
+      <h1>Find the revenue <span class="tint">quietly leaking</span> between contract and invoice.</h1>
+      <p class="lede">
+        LedgerDrift continuously reconciles what a customer <em>agreed to pay</em> against what they were
+        <em>actually billed</em>, and turns every discrepancy into a dollar-quantified, evidence-backed
+        recovery case a Finance team can act on in one click.
+      </p>
+      <div class="meta-row">
+        <span class="chip">FastAPI · Postgres · Redis · Celery</span>
+        <span class="chip">React + TypeScript</span>
+        <span class="chip">LLM extraction · scikit-learn ranking</span>
+        <span class="chip green">78 tests green</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="shell">
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-label">Playbook</p>
+        <ol>
+          <li><a href="#pitch">The 30-second pitch</a></li>
+          <li><a href="#arch">Architecture</a></li>
+          <li><a href="#gates">The two review gates</a></li>
+          <li><a href="#script">Live demo script</a></li>
+          <li><a href="#highlight">What to highlight</a></li>
+          <li><a href="#faq">If they ask…</a></li>
+          <li><a href="#run">Run it &amp; access</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <!-- 1. PITCH -->
+        <section id="pitch">
+          <p class="eyebrow">The pitch</p>
+          <h2>What it is, who it's for, why it matters</h2>
+          <p class="sub">Open with the problem in the buyer's own terms — money already earned but never billed.</p>
+          <div class="grid g3">
+            <div class="card">
+              <span class="lead-num">THE PROBLEM</span>
+              <h3>1–3% of ARR slips away</h3>
+              <p>Un-applied escalators, expired discounts still being honored, missed CPI bumps, un-billed line items. It hides because no one reconciles the contract against every invoice, every cycle.</p>
+            </div>
+            <div class="card">
+              <span class="lead-num">THE BUYER</span>
+              <h3>CFO / Controller / VP Finance</h3>
+              <p>Mid-market ($20M–$500M revenue). Every case LedgerDrift raises is effectively "you under-billed a real customer" — so <b>trust in the number is the whole product.</b></p>
+            </div>
+            <div class="card">
+              <span class="lead-num">THE PROMISE</span>
+              <h3>A real dollar figure, fast</h3>
+              <p>Connect a contract and an invoice file and get an evidence-backed recovery case in minutes — every figure traceable to a clause and a line item. Never a "chat with your contracts" toy.</p>
+            </div>
+          </div>
+          <div class="callout">
+            <b>One line to remember:</b> "It's the continuous reconciliation loop — contract terms in, invoices in,
+            dollar-quantified recovery cases out, with a human check on both the data and the decision."
+          </div>
+        </section>
+
+        <!-- 2. ARCHITECTURE -->
+        <section id="arch">
+          <p class="eyebrow">Architecture</p>
+          <h2>Two tracks that converge at the entitlement graph</h2>
+          <p class="sub">
+            The core design decision: unstructured contract text needs an LLM; structured invoice data must
+            never touch one. They meet only after each is trustworthy.
+          </p>
+
+          <div class="card" style="padding:26px 22px;">
+            <div class="arch-scroll">
+              <div class="arch">
+                <div style="grid-column:1; padding:0 18px 6px;"><div class="lane-head a">Unstructured &middot; contracts</div></div>
+                <div style="grid-column:2; padding:0 18px 6px;"><div class="lane-head b">Structured &middot; invoices / CRM</div></div>
+
+                <!-- Track A -->
+                <div class="lane">
+                  <div class="node"><div class="t">Contract</div><div class="d">PDF · text · Xero</div></div>
+                  <div class="conn accent"></div>
+                  <div class="node"><div class="t">LLM Extraction</div><div class="d">structured output only</div></div>
+                  <div class="conn accent"></div>
+                  <div class="node gate"><span class="tag">Gate 1</span><div class="t">Verification</div><div class="d">confidence + sanity checks</div></div>
+                  <div class="conn accent"></div>
+                </div>
+
+                <!-- Track B -->
+                <div class="lane">
+                  <div class="node"><div class="t">Invoices</div><div class="d">CSV · Xero sync</div></div>
+                  <div class="conn"></div>
+                  <div class="node"><div class="t">Connectors</div><div class="d">plain-Python normalize</div></div>
+                  <div class="conn"></div>
+                  <div class="invariant">Never routed through the LLM — enforced by a static import test.</div>
+                  <div class="conn" style="height:30px;"></div>
+                </div>
+
+                <!-- Merge spine -->
+                <div class="spine-col">
+                  <div class="node spine" style="border-style:dashed;"><div class="t">Entitlement Graph</div><div class="d">approved contract terms</div></div>
+                  <div class="conn accent"></div>
+                  <div class="node spine"><div class="t">Reconciliation · diff engine</div><div class="d">terms × invoice lines, per customer</div></div>
+                  <div class="conn accent"></div>
+                  <div class="node spine"><div class="t">Leakage scoring</div><div class="d">scikit-learn · impact × confidence</div></div>
+                  <div class="conn accent"></div>
+                  <div class="node gate"><span class="tag">Gate 2</span><div class="t">Finance Review Queue</div><div class="d">confirm · adjust · dismiss</div></div>
+                  <div class="conn accent"></div>
+                  <div class="node terminal"><div class="t">Recovery case + ROI dashboard + audit trail</div><div class="d">every $ traces to a clause &amp; a line</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="callout">
+            <b>Why say this out loud:</b> the two-track split is the credibility story. The LLM only ever reads
+            contracts (the one place hallucination is a risk); invoice math is deterministic Python. A test fails
+            the build if anyone ever wires the two together.
+          </div>
+        </section>
+
+        <!-- 3. GATES -->
+        <section id="gates">
+          <p class="eyebrow">The safety model</p>
+          <h2>Two review gates — deliberately never merged</h2>
+          <p class="sub">Different people, different questions. This is the answer to "how do I trust an AI with my billing?"</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead>
+                <tr><th></th><th>Gate 1 — Verification queue</th><th>Gate 2 — Finance review queue</th></tr>
+              </thead>
+              <tbody>
+                <tr><th>Runs</th><td>Right after LLM extraction</td><td>After a recovery case is generated</td></tr>
+                <tr><th>Asks</th><td class="gate1">"Is this extraction correct?"</td><td class="gate2">"Is this worth pursuing?"</td></tr>
+                <tr><th>Owner</th><td>Contract ops</td><td>Finance / AR</td></tr>
+                <tr><th>Blocks</th><td>Bad data entering the entitlement graph</td><td>A wrong claim ever reaching a customer</td></tr>
+                <tr><th>Screen</th><td><span class="kbd">Verification queue</span></td><td><span class="kbd">Finance review queue</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 4. SCRIPT -->
+        <section id="script">
+          <p class="eyebrow">Live demo</p>
+          <h2>The 6-minute money walkthrough</h2>
+          <p class="sub">
+            Uses the data already loaded — no setup. Log in with <span class="kbd">demo@acme.com</span> /
+            <span class="kbd">password123</span> (or the <b>Dev quick login</b> button).
+          </p>
+
+          <div class="steps">
+            <div class="step">
+              <div>
+                <h4>Land on the ROI Dashboard</h4>
+                <p class="click">Click <span class="kbd">Dashboard</span> · keep "All customers" selected.</p>
+                <p class="say">Say: "Before any detail — here's the headline. <b class="num">$2,650.00</b> in leakage identified across <b>3 open cases</b>, split into recoverable vs. over-billed, with a per-month trend. Every number is an aggregate over cases we can open individually." The tiles are <span class="pill good">recoverable</span> vs. <span class="pill bad">over-billed (credit owed)</span> vs. dismissed vs. pending.</p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div>
+                <h4>Open the Finance Review Queue, grouped by customer</h4>
+                <p class="click">Click <span class="kbd">Finance review queue</span> · leave it on the <b>By customer</b> view.</p>
+                <p class="say">Say: "This is a real multi-year story. <b>Nova Systems</b> — a 3-year contract, one invoice a year." Point at the three rows: <span class="num">2024</span> <span class="pill good">No discrepancy</span>, <span class="num">2025</span> <span class="pill good">No discrepancy</span>, <span class="num">2026</span> <span class="pill bad">Over-billed −$962.50</span>. "Two clean years, one where they were over-billed. The clean years aren't hidden — they're part of the evidence that we checked and found nothing."</p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div>
+                <h4>Drill into the case — the trust moment</h4>
+                <p class="click">Click <span class="kbd">View evidence</span> on Nova's 2026 row.</p>
+                <p class="say">Say: "No black box." Walk the cards top to bottom: the <b>delta</b> (<span class="num neg">−$962.50</span>, expected <span class="num">$16,537.50</span> vs billed <span class="num">$17,500</span>), the <b>"How this was calculated"</b> breakdown (the actual arithmetic), the <b>source clause</b> with <b>View original contract</b>, the <b>invoice line</b> with its raw data, and the <b>Activity</b> audit log. "Finance can verify the claim against source in one click, then Confirm, Adjust, or Dismiss."</p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div>
+                <h4>Show a dismissal is accountable</h4>
+                <p class="click">In <b>Review action</b>, pick a reason from the dropdown → <span class="kbd">Dismiss with reason</span> (or just describe it).</p>
+                <p class="say">Say: "Dismissing isn't a shrug — it requires a reason code, and it lands in the append-only audit trail: who, when, and the AI's original figure if they adjusted it. That reason is also the training signal for making the scoring smarter over time."</p>
+                <p class="click">↳ Then reload the case to show the new <b>Activity</b> entry, or undo by leaving it.</p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div>
+                <h4>Surface a silent miss — Unmatched lines</h4>
+                <p class="click">Click <span class="kbd">Unmatched lines</span> → select <b>Google (INR)</b>.</p>
+                <p class="say">Say: "The matcher is honest about its limits. This <b>Enterprise AI License</b> line for <span class="num">₹8,000</span> matched no contract term — so no case opened. Instead of vanishing, it's surfaced here. A human can link it to the right term, which opens a case <i>and</i> is kept as training data." This is the anti-false-negative story — the worst failure for a "we find what you missed" product is a miss you can't see.</p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div>
+                <h4>(Optional) The currency guard</h4>
+                <p class="say">Say: "One more safety rail. If a contract term is in USD and the invoice is in INR, we <b>refuse</b> to compute a delta rather than produce a confident wrong number — it's flagged <span class="pill warn">⚠ Currency mismatch</span> and routed to manual review. Detect and refuse, never guess." (Show only if you have a mismatch case staged; otherwise just describe it.)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout warn">
+            <b>Heads-up for a clean run:</b> most terms auto-approve with the live LLM key, so the
+            <span class="kbd">Verification queue</span> (Gate 1) may be empty. To show Gate 1 live, upload a fresh
+            contract from <span class="kbd">testing_docs/contracts/</span> in <b>Ingestion</b> and let it land in
+            review — otherwise just explain the gate from the architecture slide.
+          </div>
+        </section>
+
+        <!-- 5. HIGHLIGHT -->
+        <section id="highlight">
+          <p class="eyebrow">Talking points</p>
+          <h2>What makes it credible, at a glance</h2>
+          <p class="sub">If you only get to name three things, name the first three.</p>
+          <div class="grid g2">
+            <div class="card"><span class="lead-num">01 · EVIDENCE</span><h3>Every dollar is traceable</h3><p>Source clause, original contract file, invoice line, and a step-by-step calculation. If it can't be traced, it isn't shown.</p></div>
+            <div class="card"><span class="lead-num">02 · TWO GATES</span><h3>A data check and a business check</h3><p>Contract ops verifies the extraction; Finance decides the pursuit. Neither an AI number nor a human's guess flows straight to a customer.</p></div>
+            <div class="card"><span class="lead-num">03 · AUDIT</span><h3>Append-only accountability</h3><p>Who approved, at what confidence; who adjusted, and the AI's original figure; who dismissed, and why. Nothing can be edited away.</p></div>
+            <div class="card"><span class="lead-num">04 · NO SILENT MISSES</span><h3>Unmatched lines &amp; currency guard</h3><p>Lines the matcher can't link are surfaced for manual matching; cross-currency comparisons are refused, not guessed.</p></div>
+            <div class="card"><span class="lead-num">05 · CONTINUOUS</span><h3>Idempotent re-runs</h3><p>Reconciliation fires on every approval and a daily sweep. The same term/invoice pair can never open a duplicate case.</p></div>
+            <div class="card"><span class="lead-num">06 · REAL CONNECTOR</span><h3>Live Xero sync</h3><p>Pulls real invoices from Xero's API — verified end-to-end against a live demo company, not just mocks.</p></div>
+          </div>
+        </section>
+
+        <!-- 6. FAQ -->
+        <section id="faq">
+          <p class="eyebrow">If they ask</p>
+          <h2>Honest answers to the hard questions</h2>
+          <p class="sub">Credibility comes from naming the limits before they do.</p>
+          <div class="faq">
+            <details class="qa"><summary>How do you stop the AI from hallucinating a number onto my customer?</summary><p>Two ways. The LLM only produces <b>structured output</b> (JSON schema / tool calls), never free-text parsing, and every term gets a confidence score from the model plus rules-based sanity checks. Low-confidence terms are blocked at Gate 1 until a human approves them. Then a wholly separate Gate 2 puts Finance between any case and the customer. The dollar math itself is deterministic Python, not the model.</p></details>
+            <details class="qa"><summary>What if a contract clause and an invoice line don't share any words?</summary><p>Then the keyword matcher can't link them — and we don't pretend otherwise. That line shows up in <b>Unmatched lines</b> so a person can link it manually. We deliberately didn't ship embeddings/ML matching for the MVP; the manual links we collect are the labeled data to train it later.</p></details>
+            <details class="qa"><summary>Do you handle multiple currencies?</summary><p>We detect and refuse cross-currency comparisons rather than convert — a USD term against an INR invoice is flagged and sent to manual review, never silently mis-compared. Actual FX conversion is deliberately out of scope for this pass; refusing a wrong number beats producing one.</p></details>
+            <details class="qa"><summary>Does it write corrections back to my ERP?</summary><p>Not yet — by design. Confirming a case records the business decision; writing a draft adjustment back to the ERP is a distinct integration we scoped as future work. Nothing in the system currently has ERP write access.</p></details>
+            <details class="qa"><summary>What connectors are live today?</summary><p>CSV upload (the primary path) and a live <b>Xero</b> connector, verified against a real Xero demo company. A HubSpot connector exists but isn't wired into the demo. NetSuite/SAP are explicitly deferred until a customer needs them.</p></details>
+            <details class="qa"><summary>Is this just "chat with your contracts"?</summary><p>No — and that's a deliberate non-goal. LedgerDrift is a continuous reconciliation and review workflow with a dollar-ranked queue and an ROI dashboard, not a document Q&amp;A bot.</p></details>
+          </div>
+        </section>
+
+        <!-- 7. RUN -->
+        <section id="run">
+          <p class="eyebrow">Setup</p>
+          <h2>Run it &amp; access</h2>
+          <p class="sub">Everything runs under Docker Compose. Have this up before you present.</p>
+          <div class="run">
+            <pre class="term"><span class="c"># from the repo root</span>
+docker compose up -d
+docker compose exec backend alembic upgrade head
+
+<span class="c"># confirm it's healthy</span>
+docker compose ps
+docker compose exec backend pytest -q   <span class="g"># 78 passed</span></pre>
+            <div class="facts">
+              <div class="fact"><span class="k">App (frontend)</span><span class="v"><a href="http://localhost:5173">localhost:5173</a></span></div>
+              <div class="fact"><span class="k">API docs</span><span class="v"><a href="http://localhost:8000/docs">localhost:8000/docs</a></span></div>
+              <div class="fact"><span class="k">Demo login</span><span class="v">demo@acme.com</span></div>
+              <div class="fact"><span class="k">Password</span><span class="v">password123</span></div>
+              <div class="fact"><span class="k">Demo customers</span><span class="v">Nova · Vertex · Acme · Google</span></div>
+              <div class="fact"><span class="k">Test suite</span><span class="v">78 passing</span></div>
+            </div>
+          </div>
+          <div class="callout">
+            <b>Reset between run-throughs:</b>
+            <span class="kbd">docker compose exec backend python scripts/reset_demo_data.py --list</span>
+            shows every customer's data counts; the same script with <span class="kbd">--customer "Name"</span>
+            clears one customer without disturbing the others.
+          </div>
+        </section>
+
+        <div class="foot">
+          <p class="font-mono">LedgerDrift — contract-to-cash revenue leakage intelligence</p>
+          <p>Full narrative in <b>README.md</b> · build history in <b>CHANGELOG.md</b> · spec in <b>Improved_Version.md</b></p>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>

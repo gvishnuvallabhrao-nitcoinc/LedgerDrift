@@ -93,7 +93,7 @@ export default function CasesPage() {
               ⚠ Currency mismatch
             </span>
           ) : (
-            <span className={`badge ${kind.className === "positive" ? "resolved" : "dismissed"}`}>
+            <span className={`badge ${kind.className}`}>
               {kind.label}
             </span>
           )}

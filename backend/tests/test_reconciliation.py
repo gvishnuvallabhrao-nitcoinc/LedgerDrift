@@ -111,6 +111,36 @@ def test_expected_amount_bounds_a_one_time_discount_to_before_the_next_price_ter
     assert expected_2026 == 16538.0
 
 
+def test_expected_amount_does_not_stack_escalator_on_an_explicit_price_schedule():
+    """Regression test, from a live evidence-panel mismatch: a contract
+    carried both an explicit year-by-year billing schedule (Year 1 $17,000 /
+    Year 2 $21,000 / Year 3 $22,050, each its own dated price term) AND a
+    restated "5% annual escalation" as a separate escalator term. For the
+    Year 2 invoice, both the Year 2 price ($21,000) and the escalator matched
+    and the escalator was applied on top, computing $21,000 * 1.05 = $22,050
+    instead of the schedule's own $21,000 — double-counting the escalation
+    the schedule had already baked in. The schedule is authoritative; the
+    escalator must not stack onto a later (non-base) schedule entry."""
+    esc = make_term(TermType.escalator, 5.0, "percent", "2025-04-01", source_clause_text="5% annual escalation")
+    y1 = make_term(TermType.price, 17000.0, "usd", "2024-04-01", source_clause_text="Year 1 Contract Fee")
+    y2 = make_term(TermType.price, 21000.0, "usd", "2025-04-01", source_clause_text="Year 2 Contract Fee")
+    y3 = make_term(TermType.price, 22050.0, "usd", "2026-04-01", source_clause_text="Year 3 Contract Fee")
+    all_terms = [esc, y1, y2, y3]
+
+    line = {"description": "price escalation annual contract fee", "quantity": 1, "amount": 19500.0}
+
+    expected_y1, _, _ = _expected_amount_for_line_item(line, all_terms, "2024-04-01")
+    expected_y2, _, breakdown_y2 = _expected_amount_for_line_item(line, all_terms, "2025-04-01")
+    expected_y3, _, _ = _expected_amount_for_line_item(line, all_terms, "2026-04-01")
+
+    assert expected_y1 == 17000.0
+    assert expected_y2 == 21000.0
+    assert expected_y3 == 22050.0
+    # The escalator is fully suppressed for the schedule year, not merely
+    # reordered — no escalator step should survive in the breakdown.
+    assert not [step for step in breakdown_y2 if step["term_type"] == "escalator"]
+
+
 def test_expected_amount_does_not_double_count_a_duplicated_contract_upload():
     """Regression test: the same contract PDF was uploaded twice for a
     customer, producing two identical "Year 1 Discount (20%)" terms (same

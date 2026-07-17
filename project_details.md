@@ -163,7 +163,14 @@ services/
                     keywords), applies escalator/discount terms
                     (percent- vs currency-denominated), dedupes identical
                     duplicate-uploaded clauses, and opens/updates
-                    RecoveryCase rows
+                    RecoveryCase rows. Adjustment terms are bounded two
+                    ways so they can't double-count what a price schedule
+                    already states: `_is_superseded_by_later_price` stops a
+                    dated discount/escalator applying past a newer price
+                    term, and `_price_is_scheduled_successor` suppresses
+                    escalators entirely when the applied price is itself a
+                    later entry in an explicit per-year schedule (see the
+                    arithmetic invariants below)
   scoring.py       scikit-learn leakage ranking (impact + confidence)
   cache.py         Redis caching of parsed contract text (skip re-calling
                     the LLM on re-upload)
@@ -178,6 +185,22 @@ services/
 workers/     Celery app + tasks: async contract processing on upload,
              on-demand reconciliation, and a daily 2am scheduled sweep
 ```
+
+### Reconciliation arithmetic invariants (all live-discovered — don't "simplify")
+
+Every rule below exists because a real contract produced a confidently
+wrong dollar figure without it, and each is pinned by a regression test in
+`test_reconciliation.py`. They share one theme: **a stated figure is
+authoritative over a figure this engine can re-derive.**
+
+| Rule | Why it exists |
+|---|---|
+| An explicit per-year price schedule wins over a restated escalator (`_price_is_scheduled_successor`) | A contract carried a schedule (Y1 $17,000 / Y2 $21,000 / Y3 $22,050) *and* a separate "5% annual escalation" term. The Year 2 invoice computed $21,000 × 1.05 = **$22,050** instead of the schedule's own **$21,000** — the schedule already bakes in the escalation. An escalator is suppressed when the applied price is a later schedule entry (some other matched price term is dated strictly earlier). A single base price + escalator — the ordinary "derive future years from the base rate" case — is deliberately untouched. |
+| A dated discount/escalator stops at the next dated price term (`_is_superseded_by_later_price`) | The schema has a start date but no end date, so a "Year 1 Discount" kept reducing every later year forever. |
+| Duplicate identical clauses collapse to one (`_dedupe_identical_clauses`) | The same contract PDF uploaded twice applied its discount twice ($18,000 → $10,800 instead of $14,400). Deliberately an exact-duplicate check, not dedupe-by-value: two genuinely different terms sharing a value must both still apply. |
+| Discounts are percent- *or* currency-denominated | A `unit="usd"`, `value=3600` discount was treated as a **3600%** discount. |
+| Ties on price date prefer the higher value (`_latest_price_term`) | When a contract states both a gross and an already-net figure for one date, the lower one likely has a discount baked in — picking it double-counts once the discount term also applies. |
+| Cross-currency comparisons are refused, not computed | See the currency guard in §5/§9 — a confident wrong number (~83x off) is worse than no number. |
 
 ### API surface (mounted in `app/main.py`)
 
@@ -255,7 +278,12 @@ React + TypeScript (Vite), React Router. Pages:
   with the exact source clause shown.
 - **`CasesPage.tsx`** — Gate 2, dollar-ranked Finance Review Queue table
   with Customer and Kind (recoverable/over-billed) columns, per-currency
-  grouped totals.
+  grouped totals. `deltaKind()` in `api/types.ts` is the single source of
+  the Kind label + colour: **Recoverable** (positive delta = under-billed =
+  money on the table) is yellow, **Over-billed** (negative delta = customer
+  owed a credit) is red. Recoverable deliberately no longer borrows the
+  green `resolved` badge styling — green read as "done" for a case that
+  actually needs chasing.
 - **`CaseDetailPage.tsx`** — full evidence: source clause (+ "View original
   contract" file viewer), invoice line items (+ original invoice
   viewer), a "How this was calculated" step-by-step breakdown table, and
@@ -303,9 +331,45 @@ pairs under one customer cross-contaminates results) and clean up via
    the invoice line item, and a full calculation breakdown.
 6. Confirm, adjust, or dismiss a case — dismissing requires a reason code.
 
-## 12. Notable state as of the latest changes (2026-07-09)
+## 12. Notable state as of the latest changes (2026-07-16)
 
-Per `CHANGELOG.md`, the most recent working session fixed a string of
+### Session of 2026-07-16
+
+- **Escalator double-counted on top of an explicit price schedule** — the
+  evidence panel for a Year 2 invoice (2025-04-01) showed the correct
+  source clause (*"Year 2: $21,000"*) and then applied a further +5%, so
+  the expected amount rendered as **$22,050** where the schedule itself
+  says **$21,000**. Root cause: both the Year 2 price term and a separate
+  "5% annual escalation" term matched the line, and `apply_matched_terms`
+  applied the escalator on top of a figure that already included it. The
+  existing `_is_superseded_by_later_price` guard missed it because it only
+  catches escalators dated *strictly before* a later price — here the
+  schedule entry and the escalation share an effective date. Fixed with
+  `_price_is_scheduled_successor` (see the arithmetic invariants in §6);
+  the contract now reconciles as intended — Y1 $17,000 ✅, Y2 expected
+  $21,000 vs $19,500 billed = **$1,500 recoverable**, Y3 $22,050 ✅.
+  Regression test:
+  `test_expected_amount_does_not_stack_escalator_on_an_explicit_price_schedule`.
+- **"Recoverable" recoloured yellow** — the Kind badge previously reused
+  the green `resolved` styling, so a case needing action looked settled.
+  `deltaKind()` now returns dedicated `recoverable` / `overbilled` classes
+  (a new `--warning` token backs the amber delta figure); over-billed stays
+  red. See §9.
+- **Xero token refresh** — ran the documented fast path
+  (`backend/scripts/refresh_xero_token.sh` + `docker compose up -d
+  --force-recreate backend worker`) after a sync failure; verified against
+  the live API (`GET /connections` → 200). Note the runbook lives at
+  `XERO_TOKEN_REFRESH.md`, and `--force-recreate` is required because
+  `docker compose restart` does not reread `.env`.
+
+Reconciliation changes take effect on the *next* run: an existing `open`
+case is only recomputed when reconciliation is re-triggered for that
+customer, so a fix like the escalator one above needs a re-run before the
+Finance Review Queue reflects it.
+
+### Earlier session (2026-07-09)
+
+Per `CHANGELOG.md`, that working session fixed a string of
 real, live-discovered bugs (not hypothetical edge cases) in roughly this
 order: currency-denominated vs. percent-denominated discount handling in
 both confidence scoring and reconciliation math; a stale recovery case not

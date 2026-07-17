@@ -216,7 +216,7 @@ export default function CaseDetailPage() {
           }
           const kind = deltaKind(recoveryCase.delta_amount);
           return (
-            <span className={`badge ${kind.className === "positive" ? "resolved" : "dismissed"}`}>
+            <span className={`badge ${kind.className}`}>
               {kind.label}
             </span>
           );

@@ -260,36 +260,60 @@ POST   /recovery-cases/{id}/dismiss
 
 ## 9. Build Order & Checklist (4–8 weeks)
 
+> **Status as of 2026-07-16.** Ticked against the code, not from memory.
+> Phases 1–3 are complete. Phase 4 is complete except **alerting**, which was
+> never built. Phase 5 is met by the **Xero** connector. This checklist records
+> delivery only; the design intent above it is deliberately left as written.
+
 ### Phase 1 — Ingestion foundation (Week 1–2)
-- [ ] PostgreSQL schema per Section 6
-- [ ] CSV upload for contracts (PDF/text) and invoices — fastest path to a
+- [x] PostgreSQL schema per Section 6
+- [x] CSV upload for contracts (PDF/text) and invoices — fastest path to a
       working demo; do not start with a live ERP connector
-- [ ] Basic FastAPI CRUD + file upload endpoints
-- [ ] Docker Compose for local dev (postgres, redis, backend, frontend)
+- [x] Basic FastAPI CRUD + file upload endpoints
+- [x] Docker Compose for local dev (postgres, redis, backend, frontend)
 
 ### Phase 2 — Extraction + verification pipeline (Week 2–4)
-- [ ] LLM structured-extraction pipeline (Section 5), contracts only
-- [ ] Confidence scoring (model signal + rules-based sanity checks)
-- [ ] Verification Queue UI (React/TypeScript) — Section 5 gate
-- [ ] Redis caching of parsed contract results so re-runs don't re-call the LLM
+- [x] LLM structured-extraction pipeline (Section 5), contracts only
+- [x] Confidence scoring (model signal + rules-based sanity checks)
+- [x] Verification Queue UI (React/TypeScript) — Section 5 gate
+- [x] Redis caching of parsed contract results so re-runs don't re-call the LLM
 
 ### Phase 3 — Reconciliation engine (Week 4–5)
-- [ ] Structured-data normalization for CRM/ERP (no LLM — plain Python)
-- [ ] Diff engine: match approved entitlements to invoice line items per
+- [x] Structured-data normalization for CRM/ERP (no LLM — plain Python)
+- [x] Diff engine: match approved entitlements to invoice line items per
       customer, per billing cycle
-- [ ] scikit-learn/XGBoost leakage-confidence/impact scoring on confirmed
+- [x] scikit-learn/XGBoost leakage-confidence/impact scoring on confirmed
       discrepancies (ranking only, not parsing)
-- [ ] Recovery case generation with evidence attached
+      — shipped on scikit-learn (`MinMaxScaler`); XGBoost is the documented
+      swap-in once labeled outcome data exists
+- [x] Recovery case generation with evidence attached
 
 ### Phase 4 — Automation + Finance review workflow (Week 5–6)
 - [ ] Celery + Redis background jobs: scheduled reconciliation runs, alerting
-- [ ] Finance Review Queue UI — Section 5.1 gate, distinct from Phase 2's queue
-- [ ] Dollar-ranked case view; confirm / adjust / dismiss actions
+      — **partial**: Celery worker + beat run reconciliation daily at 02:00
+      and on every term approval. **Alerting was never built** — no email,
+      webhook, or notification path exists anywhere in the codebase. This is
+      the one unbuilt item in Phases 1–4.
+- [x] Finance Review Queue UI — Section 5.1 gate, distinct from Phase 2's queue
+- [x] Dollar-ranked case view; confirm / adjust / dismiss actions
 
 ### Phase 5 — First real connector (Week 6–8)
-- [ ] Add Salesforce, HubSpot, or QuickBooks — pick the one the first design
-      partner actually uses, not all three
+- [x] Add one real connector — Salesforce, HubSpot, QuickBooks, or Xero —
+      whichever the first design partner actually uses, not all of them.
+      **Shipped: Xero**, live-verified end-to-end against a real Xero demo
+      company. Chosen because QuickBooks is being discontinued in India and
+      Xero's developer program offers a free sandbox with no regional
+      restriction, making it the only viable build-and-test target here.
+      (Original wording listed only Salesforce/HubSpot/QuickBooks; Xero was
+      added to the candidate list retrospectively, once it became the one
+      that could actually be built and tested.)
+      A `HubSpotConnector` also exists but is **not** wired to any route and
+      does not count toward this item: its `hubspot_company_id` argument is
+      accepted and never used (the same misattribution bug found live in
+      Xero), and HubSpot deals are not invoices — one deal carries a single
+      `closedate`, so per-billing-cycle reconciliation cannot work against it.
 - [ ] NetSuite and SAP connectors are explicitly **post-MVP**
+      — a constraint, not a deliverable: correctly still unbuilt.
 
 ---
 

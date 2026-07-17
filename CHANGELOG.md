@@ -2,6 +2,72 @@
 
 All notable changes to LedgerDrift, in the order they happened.
 
+## 2026-07-16 (escalator no longer double-counts an explicit price schedule; "Recoverable" recoloured)
+
+### Fixed — an escalator was applied on top of a price schedule that already contained it
+
+Reported from a live case's evidence panel (Orion Solutions, 3-year contract,
+billed annually). Invoice #2 (2025-04-01) cited the correct source clause —
+*"Year 2 (Apr 2025 – Mar 2026): $21,000"* — and then added a further +5%,
+rendering an expected amount of **$22,050** where the schedule itself says
+**$21,000**. As the reporter put it: if the source clause is Year 2, the
+expected amount should already *be* Year 2's figure.
+
+Root cause: the contract states its escalation twice — once as an explicit
+year-by-year billing table (Y1 $17,000 / Y2 $21,000 / Y3 $22,050, each
+extracted as its own dated price term) and once as a standalone
+*"Annual Escalation: 5%"* escalator term. Both matched the same invoice line,
+and `apply_matched_terms` applied the escalator on top of the Year 2 price — a
+figure that already had the 5% baked in. The existing
+`_is_superseded_by_later_price` guard didn't catch it: it only suppresses an
+adjustment when a price term is dated *strictly after* it, and here the Year 2
+schedule entry and the escalation share an effective date (2025-04-01).
+
+Fix: `_price_is_scheduled_successor()` — when the applied price is itself a
+later entry in a schedule (some other matched price term is dated strictly
+earlier), that figure already reflects escalation up to its own period, so
+escalator terms are dropped entirely. The ordinary "derive future years from
+the base rate" case (a single base price + escalator) is deliberately
+untouched: the base has no strictly-earlier price to be a successor of, so
+`test_expected_amount_applies_escalator_on_top_of_price` still passes
+unchanged. Same principle as the guards around it — **a stated figure is
+authoritative over a figure this engine can re-derive.**
+
+- Regression test:
+  `test_expected_amount_does_not_stack_escalator_on_an_explicit_price_schedule`
+  — pins all three years and asserts no escalator step survives in the Year 2
+  breakdown (suppressed, not merely reordered).
+- 79 backend tests pass (was 78).
+- Verified live: after re-running reconciliation, the Finance review queue
+  shows Orion Solutions #1 2024-04-01 *no discrepancy*, **#2 2025-04-01
+  expected $21,000 vs billed $19,500 → $1,500 recoverable**, #3 2026-04-01
+  *no discrepancy* — matching the contract's own schedule on all three years.
+
+Worth knowing for the next reconciliation fix: the corrected math only reaches
+an existing case on the *next run*. An `open` case is recomputed when
+reconciliation is re-triggered for that customer, so the queue kept showing the
+stale $22,050 until a re-run — the code being right isn't the same as the queue
+being right.
+
+### Changed — "Recoverable" is now yellow, not green
+
+The Kind badge reused the green `resolved` styling, so a case that still needs
+chasing read as settled. `deltaKind()` (`frontend/src/api/types.ts`) now
+returns dedicated `recoverable` / `overbilled` class names instead of
+`positive` / `negative`, and both call sites (`CasesPage`, `CaseDetailPage`)
+key off the class directly rather than a `kind.className === "positive"`
+ternary.
+
+- `.badge.recoverable` is a yellow pill (`#fef9c3` / `#854d0e`); the delta
+  figure uses a new `--warning: #a15c07` token, since pure yellow text is
+  unreadable on white. Over-billed stays red.
+- No semantic change: **"Recoverable" still means delta > 0 = under-billed.**
+  The `delta = expected − billed` sign convention is untouched. The rename is
+  presentational only — prompted by the reporter reasonably asking whether
+  "Recoverable" meant underbilled, which it does.
+- `tsc --noEmit` clean. Not visually verified — a CSS-only change that no test
+  exercises.
+
 ## 2026-07-10 (landing-page accuracy fixes + app-wide UI refresh)
 
 Requested directly: the landing page's "How it works" / "Why LedgerDrift"

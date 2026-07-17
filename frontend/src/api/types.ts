@@ -18,8 +18,8 @@ export const DISMISS_REASON_LABELS: Record<DismissReason, string> = {
  * intentional, not a sign bug. */
 export function deltaKind(deltaAmount: number): { label: string; className: string } {
   return deltaAmount >= 0
-    ? { label: "Recoverable", className: "positive" }
-    : { label: "Over-billed", className: "negative" };
+    ? { label: "Recoverable", className: "recoverable" }
+    : { label: "Over-billed", className: "overbilled" };
 }
 
 /** Formats an amount using the customer's actual currency (e.g. ₹1,00,000

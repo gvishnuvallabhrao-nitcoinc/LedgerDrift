@@ -191,6 +191,40 @@ def _is_superseded_by_later_price(adjustment: ContractTerm, price_terms: list[Co
     return False
 
 
+def _price_is_scheduled_successor(best_price: ContractTerm, price_terms: list[ContractTerm]) -> bool:
+    """True when the applied price is a *later* entry in an explicit
+    per-period price schedule — i.e. some other matched price term is dated
+    strictly earlier. Such a figure already reflects every escalation up to
+    its own period (a year-by-year billing table states each year's
+    already-escalated total), so a separately-stated escalator term must not
+    be stacked on top of it. Found live: a contract carried both a schedule
+    (Year 1 $17,000 / Year 2 $21,000 / Year 3 $22,050) AND a restated
+    "5% annual escalation", so the Year 2 invoice computed
+    $21,000 * 1.05 = $22,050 instead of the schedule's own $21,000,
+    double-counting the escalation the schedule had already applied.
+
+    A single, base-only price with an escalator — the ordinary "derive
+    future years from the base rate" case — is deliberately untouched: there
+    is no strictly-earlier price for the base to be a successor of, so this
+    returns False and the escalator applies as normal."""
+    if not best_price.effective_date:
+        return False
+    try:
+        best_date = date_parser.isoparse(best_price.effective_date).date()
+    except (ValueError, TypeError):
+        return False
+    for other in price_terms:
+        if other is best_price or not other.effective_date:
+            continue
+        try:
+            other_date = date_parser.isoparse(other.effective_date).date()
+        except (ValueError, TypeError):
+            continue
+        if other_date < best_date:
+            return True
+    return False
+
+
 def apply_matched_terms(line_item: dict, matched: list[ContractTerm]) -> tuple[float, list[dict]]:
     """Applies already-matched terms to a line item, returning
     (expected_amount, calculation_breakdown). Split from
@@ -211,6 +245,12 @@ def apply_matched_terms(line_item: dict, matched: list[ContractTerm]) -> tuple[f
     discount_terms = [t for t in discount_terms if not _is_superseded_by_later_price(t, price_terms)]
 
     best_price = _latest_price_term(price_terms)
+
+    # If the applied price is a later entry in an explicit price schedule, its
+    # amount already includes escalation up to that period — don't let a
+    # standalone escalator term stack on top and double-count it.
+    if _price_is_scheduled_successor(best_price, price_terms):
+        escalator_terms = []
     quantity = float(line_item.get("quantity", 1.0))
     base = float(best_price.value) * quantity
     breakdown = [
