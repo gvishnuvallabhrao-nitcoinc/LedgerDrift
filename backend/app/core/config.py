@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     hubspot_api_key: str = ""
     xero_access_token: str = ""
     xero_tenant_id: str = ""
+    # Bootstrap seed for the auto-refresh flow (app/services/xero_auth.py).
+    # These come from the one-time manual OAuth exchange (see README). On
+    # first use they seed the DB-backed token store; from then on the DB row
+    # is the source of truth for the rotating refresh token, and .env is only
+    # a fallback for a fresh database. Client id/secret never rotate.
+    xero_client_id: str = ""
+    xero_client_secret: str = ""
+    xero_refresh_token: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

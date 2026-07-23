@@ -2,6 +2,52 @@
 
 All notable changes to LedgerDrift, in the order they happened.
 
+## 2026-07-23 (Xero token auto-refreshes — no more 30-minute 502)
+
+### Added — the app keeps its own Xero token alive
+
+The Xero access token lives 30 minutes, so "Sync from Xero" / "Discover Xero
+contacts" kept failing with a 502 and needed a manual host-side
+`refresh_xero_token.sh` + `--force-recreate` between uses (three times in one
+day, which is what prompted this). The refresh logic now lives in the app.
+
+- New `app/services/xero_auth.py` + `xero_tokens` table (migration `0010`).
+  The rotating token set is stored in the DB, not `.env` — the backend
+  container can't write `.env` back (it's passed via docker-compose
+  `env_file:`, read once at start, not bind-mounted), and Xero rotates the
+  refresh token on every use, so a refresh that couldn't persist the new one
+  would work exactly once. `.env`'s `XERO_REFRESH_TOKEN` is now only a
+  bootstrap seed for a fresh DB (and a recovery seed if the DB token dies).
+- The Xero routes (`sync/xero`, `xero/contacts`) go through a `_call_xero`
+  helper: it resolves a token via `get_valid_access_token` (refreshing
+  proactively when within 2 min of expiry), and on a stray 401 —
+  clock skew, or a token invalidated early upstream — force-refreshes once
+  and retries. A 30-minute lapse no longer reaches the user at all.
+- Auth failures still map to **502, never 401** — unchanged and deliberate: a
+  401 from this API logs the user out of LedgerDrift itself (deps.py). Only a
+  genuinely dead refresh token (>60 days, or used elsewhere) now produces the
+  502, with a message pointing at the one-time browser re-auth.
+- Recovery path preserved: if the DB refresh token is dead, `force_refresh`
+  falls back to a *different* `.env` seed — so pasting a fresh token into
+  `.env` after re-auth still recovers, with no manual DB surgery.
+
+Verification:
+- 83 backend tests pass (was 79). New hermetic `test_xero_auth.py` covers the
+  refresh HTTP contract (success, `invalid_grant` → typed `XeroAuthError`,
+  missing/empty tokens) via `httpx.MockTransport`.
+- Live against real Xero + Postgres: empty DB → seeded from `.env` → refreshed
+  → persisted; `GET /connections` with the DB-issued token returned **200**;
+  the stored refresh token rotated away from the `.env` seed (persistence
+  confirmed); a second call used the cache without re-rotating; and the
+  dead-DB-token → `.env`-seed fallback was exercised with a mock transport.
+- `xero_auth.py` added to the two-track import-boundary guard
+  (`test_architecture_invariants.py`) — it's structured-track code and must
+  never import the LLM path.
+
+Note: the host-side `refresh_xero_token.sh` still works but is now for
+bootstrap / recovery only, not routine expiry. `XERO_TOKEN_REFRESH.md` and
+`.env.example` updated to match.
+
 ## 2026-07-16 (escalator no longer double-counts an explicit price schedule; "Recoverable" recoloured)
 
 ### Fixed — an escalator was applied on top of a price schedule that already contained it

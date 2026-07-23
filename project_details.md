@@ -241,10 +241,16 @@ original spec's checklist:
     app).
   - Deduplicates re-synced invoices against `raw_payload["InvoiceID"]`.
   - Takes an already-obtained OAuth2 access token + tenant id rather than
-    implementing the authorization-code flow itself (deliberately deferred
-    — a separate, larger scope). `backend/scripts/refresh_xero_token.sh`
-    handles token refresh (rotating refresh tokens) without redoing the
-    manual OAuth flow each time.
+    implementing the full authorization-code flow itself (the initial
+    browser consent is still a one-time manual step — deliberately deferred).
+    Token *refresh*, however, is now automatic: `app/services/xero_auth.py`
+    stores the rotating token set in the `xero_tokens` DB table and refreshes
+    it proactively (on expiry) and reactively (on a stray 401) before every
+    sync, so the 30-minute access-token lifetime no longer surfaces as a 502.
+    The DB is the source of truth for the rotating refresh token; `.env`'s
+    `XERO_REFRESH_TOKEN` is only a bootstrap/recovery seed. The host-side
+    `backend/scripts/refresh_xero_token.sh` remains for bootstrap and for
+    re-seeding after a genuinely dead refresh token, not routine expiry.
   - `list_invoiced_contacts()` / `GET /invoices/xero/contacts` lets a user
     discover which Xero contacts have invoices and create a matching
     LedgerDrift customer, instead of having to already know a contact's

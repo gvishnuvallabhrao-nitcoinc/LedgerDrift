@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.invoice import Invoice, SourceSystem
 from app.schemas.invoice import InvoiceOut
-from app.services import storage
+from app.services import storage, xero_auth
 from app.services.connectors.csv_connector import CSVConnector
 from app.services.connectors.xero_connector import XeroConnector
 
@@ -110,6 +110,57 @@ async def upload_invoices_csv(
     )
 
 
+def _call_xero(db: Session, fn):
+    """Run a XeroConnector call with an auto-managed access token.
+
+    Resolves a valid token via xero_auth (refreshing proactively when the
+    cached one is near expiry), then makes the call. If Xero still returns 401
+    — clock skew, or a token invalidated early upstream — it force-refreshes
+    once and retries. All auth/upstream failures map to 502, never 401: a 401
+    from this API means "your LedgerDrift session is invalid" and the frontend
+    auto-logs the user out on it (app/api/deps.py), which must not happen just
+    because a third-party token lapsed. `fn` takes the connector and returns
+    its result.
+    """
+    def run(access_token: str):
+        try:
+            return fn(XeroConnector(access_token=access_token))
+        except RuntimeError as exc:  # connector not configured (e.g. no tenant id)
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+    # First attempt with a proactively-valid token.
+    try:
+        return run(xero_auth.get_valid_access_token(db))
+    except HTTPException:
+        raise
+    except xero_auth.XeroAuthError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 401:
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY,
+                f"Xero API error: {exc.response.status_code} {exc.response.text}",
+            ) from exc
+        # 401 -> fall through to a single reactive refresh + retry.
+    except httpx.RequestError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Could not reach Xero: {exc}") from exc
+
+    try:
+        return run(xero_auth.force_refresh(db))
+    except HTTPException:
+        raise
+    except xero_auth.XeroAuthError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            f"Xero rejected a freshly refreshed token ({exc.response.status_code}) — "
+            "re-authorization may be required (see XERO_TOKEN_REFRESH.md).",
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Could not reach Xero: {exc}") from exc
+
+
 @router.post("/sync/xero", response_model=list[InvoiceOut])
 def sync_xero_invoices(
     customer_id: uuid.UUID,
@@ -133,7 +184,9 @@ def sync_xero_invoices(
     here would log the user out of the whole app just because a third-party
     integration's token expired, which is a different, unrelated problem.
     502 correctly signals "an upstream service failed", not "you need to
-    log back in".
+    log back in". The token itself is now auto-refreshed (see _call_xero /
+    xero_auth) so a 30-minute lapse no longer surfaces to the user at all —
+    only a fully dead refresh token (needs manual re-auth) reaches this 502.
 
     Filters by the customer's name against Xero's Contact.Name — without
     this, fetch_invoices() returns every ACCREC invoice in the whole Xero
@@ -147,22 +200,7 @@ def sync_xero_invoices(
     if customer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Customer not found")
 
-    try:
-        normalized = XeroConnector().fetch_invoices(contact_name=customer.name)
-    except RuntimeError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 401:
-            raise HTTPException(
-                status.HTTP_502_BAD_GATEWAY,
-                "Xero access token expired or invalid — get a fresh one and update "
-                "XERO_ACCESS_TOKEN (see README's Xero connector section).",
-            ) from exc
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"Xero API error: {exc.response.status_code} {exc.response.text}"
-        ) from exc
-    except httpx.RequestError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Could not reach Xero: {exc}") from exc
+    normalized = _call_xero(db, lambda conn: conn.fetch_invoices(contact_name=customer.name))
     return _persist_normalized_invoices(
         db,
         current_user.org_id,
@@ -187,23 +225,11 @@ def list_xero_contacts(current_user: CurrentUser = Depends(get_current_user), db
     "Acme Technologies" because those happen to be the customers someone
     already created, with no way to see that Xero also has a "Google"
     contact with real invoice data sitting unreachable behind the
-    connector's name-matching filter."""
-    try:
-        contacts = XeroConnector().list_invoiced_contacts()
-    except RuntimeError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 401:
-            raise HTTPException(
-                status.HTTP_502_BAD_GATEWAY,
-                "Xero access token expired or invalid — get a fresh one and update "
-                "XERO_ACCESS_TOKEN (see README's Xero connector section).",
-            ) from exc
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"Xero API error: {exc.response.status_code} {exc.response.text}"
-        ) from exc
-    except httpx.RequestError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Could not reach Xero: {exc}") from exc
+    connector's name-matching filter.
+
+    Xero token is auto-refreshed (see _call_xero / xero_auth); a 30-minute
+    lapse no longer surfaces the 502 that used to appear on this button."""
+    contacts = _call_xero(db, lambda conn: conn.list_invoiced_contacts())
 
     existing_by_name = {
         c.name: c.id for c in db.query(Customer).filter(Customer.org_id == current_user.org_id)

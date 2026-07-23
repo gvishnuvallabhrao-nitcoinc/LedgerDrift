@@ -1,12 +1,27 @@
 # Refreshing an expired Xero token
 
-`XERO_ACCESS_TOKEN` expires every 30 minutes. When "Sync from Xero" or
-"Discover Xero contacts" starts failing with a 502 mentioning an expired
-token, do this.
+> **Update (2026-07-23): the app now auto-refreshes.** The backend keeps the
+> Xero token alive itself — it stores the rotating token set in the DB
+> (`xero_tokens` table) and refreshes on expiry, and on a stray 401, before
+> every sync (`app/services/xero_auth.py`). A 30-minute lapse no longer
+> surfaces the 502 that used to appear on "Sync from Xero" / "Discover Xero
+> contacts", so **you normally don't need this document at all.**
+>
+> The DB is the source of truth for the *rotating* refresh token; `.env`'s
+> `XERO_REFRESH_TOKEN` is only a **bootstrap seed** used when the DB has no
+> row yet (a fresh database), and a **recovery seed** the app falls back to if
+> the DB's token ever goes dead. The steps below still apply for those two
+> cases — first-time setup, and full re-authorization when a refresh token is
+> genuinely dead — but not for routine 30-minute expiry.
 
-## Fast path (routine — use this first)
+`XERO_ACCESS_TOKEN` expires every 30 minutes. If a sync *still* fails with a
+502 mentioning an expired/dead token (i.e. the auto-refresh itself couldn't
+recover — the stored refresh token is dead), do this.
 
-One command, no browser needed:
+## Fast path (bootstrap / recovery — reseeds `.env`)
+
+One command, no browser needed — works as long as `.env`'s refresh token is
+itself still alive (bootstrap, or recovery within the 60-day window):
 
 ```bash
 bash backend/scripts/refresh_xero_token.sh
